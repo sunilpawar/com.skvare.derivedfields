@@ -1,0 +1,241 @@
+# Derived Fields (com.skvare.derivedfields)
+
+Calculated fields for CiviCRM, defined with a spreadsheet-style formula language instead of SQL. It brings Salesforce-style formula fields and roll-up summary fields to CiviCRM.
+
+- **Formula fields** compute from the same record and its parents: a contribution's net amount, the donor's city shown on a contribution, a membership "expires within 30 days" flag.
+- **Rollup fields** aggregate child records onto a parent with SUM, COUNT, MIN, MAX, AVG, FIRST or LAST, with filters and a date window: completed contributions this fiscal year, last gift date, largest gift's campaign.
+
+Every field is **virtual** (computed when read, always fresh) or **stored** (written to a read-only custom field, usable everywhere). One compiler produces both, so a field returns the same value in either mode.
+
+The design is in [docs/PLAN.md](docs/PLAN.md), including what this release covers.
+
+## Requirements
+
+- CiviCRM 6.0 or later (developed on 6.19)
+- SearchKit and Form Builder (Afform), both core extensions
+- MySQL 5.7+ / 8.0, or MariaDB 10.4+
+
+## Installation
+
+```bash
+cv en derivedfields
+```
+
+or **Administer » System Settings » Extensions**. Installing creates three tables, a scheduled job ("Derived Fields: recompute stored values", runs on every cron), the admin pages, and a menu item under **Administer » Customize Data and Screens » Derived Fields**.
+
+Grant **Derived Fields: administer** (`administer derivedfields`) to the people who define fields.
+
+## Quick start
+
+1. Go to **Administer » Customize Data and Screens » Derived Fields** and click **New Derived Field**.
+2. Pick the entity (e.g. Contribution), keep **Formula** and **Virtual**, and type:
+
+   ```
+   {total_amount} - BLANKVALUE({fee_amount}, 0)
+   ```
+
+   Typing `{` offers field names; **Insert field** browses linked records; **Functions** lists every function. Errors are underlined as you type.
+3. Enter a record ID under **Test against records** to see the value and the SQL, then **Save**.
+4. In SearchKit, the field appears on Contribution under its label. APIv4 can select, filter and sort on it by its machine name.
+
+For a ready-made set of donor statistics, open **Import / Export** and install the **Contact giving statistics** starter pack: 24 stored rollups matching the defaults of Synopsis and SumFields (lifetime and 12-month totals and counts, fiscal-year totals, deductible totals, first/last/largest gift amount, date and campaign, averages, last membership payment).
+
+## Concepts
+
+|  | Virtual | Stored |
+| --- | --- | --- |
+| **Formula** (same record + parents) | APIv4 calculated field; SQL rendered per query. Always fresh. | Read-only custom field, recomputed on change and by cron. |
+| **Rollup** (children onto parent) | Correlated subquery per row. Fine for small tables; warned as slow on large ones. | Read-only custom field, recomputed when a child changes. **Recommended.** |
+
+**Virtual** fields are visible in SearchKit, SearchKit-based smart groups, Form Builder and APIv4. Legacy reports, Advanced Search and some token contexts don't see them. Virtual fields respect the viewer's permissions and ACLs, including financial ACLs on rollups over contributions.
+
+**Stored** fields are ordinary custom fields in a custom group called "Derived Fields (*Entity*)". Everything in CiviCRM sees them: smart groups, reports, tokens, exports, CiviRules. The cost is recompute work and possible brief staleness. A stored rollup aggregates across all financial types; to restrict who sees the value, use custom group permissions.
+
+A formula can read a rollup and vice versa. For example, `TODAY() - {giving_last_date}` reads the stored rollup `giving_last_date`. Stored fields are always recomputed in dependency order.
+
+## Formula language
+
+Field references use **APIv4 names in braces**, so anyone who knows SearchKit already knows them:
+
+| Syntax | Example |
+| --- | --- |
+| Field | `{total_amount}` |
+| Parent record (up to 5 links, 10 linked records per formula) | `{contact_id.display_name}`, `{contact_id.address_primary.city}` |
+| Custom field | `{Donor_Info.Tier}`, `{contact_id.Donor_Info.Tier}` |
+| Option label / name | `{financial_type_id:label}`, `{contribution_status_id:name}` |
+| Another derived field | `{giving_lifetime_total}` |
+| Text, numbers, booleans | `"Major"`, `'single quotes'`, `42`, `3.5`, `TRUE`, `FALSE`, `NULL` |
+| Dates | `DATE(2026, 4, 1)`, `TODAY()`, `NOW()` |
+| Operators | `+ - * /`, `&` (join text), `= != <> < > <= >=`, `AND OR NOT`, `x BETWEEN a AND b` |
+
+Rules worth knowing:
+
+- Subtracting two dates gives days; date ± number adds or subtracts days.
+- Division by zero gives blank, not an error.
+- `&` and `CONCAT()` treat blank values as empty text.
+- `{field} = NULL` means "is blank".
+- **Blank handling** per field: *propagate* (default: a blank input gives a blank result) or *zero* (blank numbers count as 0, blank text as empty).
+
+### Functions
+
+| Category | Functions |
+| --- | --- |
+| Logic | `IF`, `CASE`, `AND`, `OR`, `NOT`, `ISBLANK`, `BLANKVALUE`, `COALESCE` |
+| Number | `ROUND`, `FLOOR`, `CEILING`, `ABS`, `MOD`, `POWER`, `MIN`, `MAX` |
+| Text | `CONCAT`, `UPPER`, `LOWER`, `LEFT`, `RIGHT`, `LEN`, `TRIM`, `CONTAINS`, `TEXT` |
+| Date | `TODAY`, `NOW`, `DATE`, `YEAR`, `MONTH`, `DAY`, `DAYS_BETWEEN`, `ADD_DAYS`, `ADD_MONTHS`, `FISCAL_YEAR`, `AGE` |
+| CiviCRM | `OPTION_LABEL`, `FISCAL_YEAR_START`, `FISCAL_YEAR_END` |
+
+Signatures and descriptions are in the editor's function palette, or from `cv api4 DerivedField.getFunctions`. Fiscal-year functions use the fiscal year start under **Administer » Localization » Date Formats**.
+
+### Examples
+
+```
+Contribution, Money:    {total_amount} - BLANKVALUE({fee_amount}, 0)
+Contact, Text:          IF({giving_lifetime_total} >= 10000, "Major",
+                          IF({giving_lifetime_total} >= 1000, "Mid-level", "General"))
+Membership, Yes/No:     AND(NOT(ISBLANK({end_date})), DAYS_BETWEEN(TODAY(), {end_date}) BETWEEN 0 AND 30)
+Contribution, Text:     "FY" & TEXT(FISCAL_YEAR({receive_date}))
+Contact, Number:        AGE({birth_date})
+Contribution, Text:     {contact_id.display_name} & " / " & {financial_type_id:label}
+```
+
+Fields using `TODAY()`, `NOW()`, `AGE()` without a second date, or a rollup date window are marked **time-relative** automatically, and the scheduled job refreshes them (hourly by default).
+
+## Rollups
+
+The rollup builder writes a JSON definition, which you can also send through the API:
+
+```json
+{
+  "child": "Contribution",
+  "link": "contact_id",
+  "aggregate": "SUM",
+  "field": "total_amount",
+  "filters": [["contribution_status_id:name", "=", "Completed"], ["is_test", "=", false]],
+  "window": {"field": "receive_date", "period": "current_fiscal_year"}
+}
+```
+
+- **child / link**: the child entity and its field pointing at this record. Any APIv4 entity with such a field works: Contribution, ContributionSoft, Membership, Participant, ActivityContact, LineItem, Pledge, and so on.
+- **aggregate**: `SUM`, `COUNT`, `MIN`, `MAX`, `AVG`, `FIRST`, `LAST`. FIRST/LAST take `field` from the child with the lowest/highest `order_by` value (default: the window date field). For example, order by `total_amount` with LAST to get the date of the largest gift.
+- **filters**: APIv4 where clauses, compiled by APIv4 itself. Pseudo-constant suffixes (`:name`), custom fields, joins (`financial_type_id.is_deductible`) and nested `AND`/`OR` groups all work.
+- **window**: `all_time`, `last_30_days`, `last_90_days`, `last_12_months`, `current_year`, `last_year`, `current_fiscal_year`, `last_fiscal_year`, `prior_fiscal_year`, or `custom` with `from`/`to` (YYYY-MM-DD).
+
+## Keeping stored values current
+
+| Trigger | When | Scope |
+| --- | --- | --- |
+| On change | After the transaction commits (`hook_civicrm_postCommit`), for any source record in the dependency graph, plus `hook_civicrm_custom` and contact merges | The changed records' dependents; for rollups, the parent records (captured before a child is edited or deleted) |
+| Scheduled | Every cron run drains the queue; time-relative fields every hour; every stored field every 24 hours | Whole table, in batches |
+| On demand | **Recompute** in the field list or editor, **Save and Recompute**, `DerivedField.recompute` | One field, several, or all; optionally specific records; `dryRun` reports the SQL and the rows that would change |
+
+Changes are de-duplicated per request: an import touching one contact 40 times recomputes it once. Up to 200 affected values (configurable) are recomputed at the end of the request; larger changes go to the queue for the scheduled job. Fields that read other derived fields are updated afterwards, in dependency order.
+
+Recomputes are set-based. Each batch of 5,000 IDs runs one SELECT through APIv4 into a temporary table, then one UPDATE of changed rows and one INSERT of new ones. Unchanged rows are never rewritten.
+
+**Large imports:** set the `derivedfields_defer` setting, or `\Civi::$statics['derivedfields.defer'] = TRUE;` for one process. On-change work is then skipped, and the next scheduled full recompute catches up.
+
+## API
+
+All features are available through APIv4 (`DerivedField`, `DerivedFieldRun`, `DerivedFieldDependency`).
+
+```bash
+# Create a virtual formula field
+cv api4 DerivedField.create '{"values": {"label": "Net amount", "name": "net_amount", "entity": "Contribution", "expression": "{total_amount} - BLANKVALUE({fee_amount}, 0)"}}'
+
+# Check a formula without saving (errors include line and column)
+cv api4 DerivedField.validate '{"values": {"entity": "Contribution", "expression": "{total_amount} * "}}'
+
+# Compute a definition for some records
+cv api4 DerivedField.test '{"id": 5, "entityIds": [12, 13]}'
+
+# Recompute: one field, all stored fields, specific contacts, or a dry run
+cv api4 DerivedField.recompute +w id=5
+cv api4 DerivedField.recompute +w storage=stored
+cv api4 DerivedField.recompute '{"where": [["id", "=", 5]], "contactIds": [12, 13]}'
+cv api4 DerivedField.recompute '{"where": [["id", "=", 5]], "dryRun": true}'
+
+# EXPLAIN the virtual SQL (warns about full scans over 100,000 rows)
+cv api4 DerivedField.explain '{"id": 5}'
+
+# Export / import (matched by entity + name; IDs are not exported)
+cv api4 DerivedField.export > fields.json
+cv api4 DerivedField.import '{"pack": "synopsis-defaults"}'
+
+# Run the scheduled job now
+cv api4 DerivedField.cron
+```
+
+Virtual fields are ordinary APIv4 fields on their entity: `Contribution.get` with `select: ["net_amount"]`, `where: [["net_amount", ">", 100]]`. Stored fields are custom fields: `Contact.get` with `select: ["DerivedFields_Contact.giving_last_date"]`.
+
+## Adopting an existing custom field
+
+A stored field can take over an existing custom field instead of creating a new one. Pick it under **Custom field** in the editor, or pass `custom_field_id` when creating. Smart groups, reports and profiles that use the field keep working, and it becomes read-only. If the derived field is deleted later, the adopted field becomes editable again and keeps its last values. This is how sites move from Synopsis or SumFields fields without breaking anything.
+
+## Security
+
+No admin-written text reaches MySQL as SQL.
+
+- Formulas parse to a syntax tree. Only whitelisted functions compile, and each maps to a fixed SQL template.
+- Every literal becomes an escaped, quoted value. Identifiers come from APIv4 field metadata, never from formula text.
+- Unknown fields and functions fail at save, with an error naming them. The saving admin's field permissions apply.
+- Virtual fields render through APIv4 queries, so viewers get their own ACL joins and cannot see parent fields they couldn't otherwise.
+- APIv4 rejects writes to stored values. On forms they are view-only.
+- The **raw SQL** field type is an escape hatch for edge cases. It is off by default. It needs the `derivedfields_allow_raw_sql` setting, and the `administer derivedfields raw sql` permission, which only exists while that setting is on.
+
+| Permission | Grants |
+| --- | --- |
+| `administer derivedfields` | Create, edit, disable and delete fields; settings; recompute |
+| `view derivedfields runs` | Read definitions, the run log and errors |
+| `administer derivedfields raw sql` | Raw-SQL field type (only when enabled in settings) |
+
+## Settings
+
+**Administer » System Settings » Derived Fields Settings** (`civicrm/admin/setting/derivedfields`):
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Recompute batch size | 5000 | Records per UPDATE batch |
+| Inline recompute limit | 200 | Affected values recomputed at the end of a request; above this, queued |
+| Defer on-change recomputes | off | Skip on-change work; rely on the scheduled job |
+| Time-relative recompute interval | 1 hour | For fields using TODAY(), NOW(), AGE() or a date window |
+| Full recompute interval | 24 hours | Every stored field |
+| FISCAL_YEAR() numbering | start | Year the fiscal year starts or ends |
+| Full-scan warning threshold | 100,000 rows | EXPLAIN warning in the editor |
+| Keep run log | 90 days | Older log rows are pruned |
+| Allow raw SQL fields | off | See Security |
+
+## Known limitations
+
+- Formulas read the record and its parents. Aggregating children is the rollup type's job, and formulas can't write to other records (use CiviRules).
+- Stored values are written with SQL, so they do not fire `hook_civicrm_custom` or CiviRules "custom data changed" triggers.
+- Changes made outside CiviCRM's hooks (direct SQL, some core bulk operations) are caught by the next scheduled full recompute, not immediately.
+- Stored text values are limited to 255 characters.
+- A Synopsis JSON migration wizard is not included yet. Install the starter pack and adopt existing fields instead.
+
+## Development
+
+```
+Civi/DerivedFields/Formula/   Lexer, Pratt parser, resolver, compiler, function dialect (no CiviCRM dependency)
+Civi/DerivedFields/           Registry, SpecProvider, SqlRenderer, Rollup, StoredWriter, ChangeTracker, queue, import/export
+Civi/Api4/                    DerivedField, DerivedFieldRun, DerivedFieldDependency + actions
+CRM/Derivedfields/BAO/        Save-time validation, compile, custom field and dependency sync
+ang/                          Afform pages and the crmDerivedfields Angular module (editor, rollup builder, tools)
+managed/                      Scheduled job, navigation, SearchKit displays
+starter/                      Starter packs (JSON)
+tests/                        Golden-file, compiler, injection and end-to-end tests
+```
+
+Run the compiler tests (no CiviCRM or PHPUnit needed):
+
+```bash
+php tests/bin/run-formula-tests.php            # 269 golden cases + unit and injection tests
+php tests/bin/run-formula-tests.php --update   # re-record golden.json after an intended change; review the diff
+```
+
+With PHPUnit on a buildkit site: `phpunit --testsuite formula`, and `phpunit --testsuite e2e` for the end-to-end suite (creates contacts and contributions, refunds, soft credits, merges, and checks stored values after `postCommit`, cron drift and virtual/stored equivalence).
+
+## License
+
+AGPL-3.0. See [LICENSE.txt](LICENSE.txt).

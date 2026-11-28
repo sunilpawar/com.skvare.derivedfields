@@ -1,0 +1,911 @@
+{
+  "format": "com.skvare.derivedfields",
+  "version": 1,
+  "label": "Contact giving statistics (Synopsis / SumFields defaults)",
+  "description": "24 stored rollups on Contact matching the default statistics shipped by Synopsis: lifetime and 12-month totals and counts, fiscal-year totals, deductible totals, first/last/largest gift amount, date and campaign, averages, and last membership payment. Counts only completed, non-test contributions.",
+  "fields": [
+    {
+      "name": "giving_lifetime_total",
+      "label": "Lifetime giving",
+      "description": "Total of completed contributions, all time.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount"
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 10
+    },
+    {
+      "name": "giving_lifetime_count",
+      "label": "Lifetime number of gifts",
+      "description": "Number of completed contributions, all time.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "COUNT",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ]
+      },
+      "return_type": "Integer",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 20
+    },
+    {
+      "name": "giving_12m_total",
+      "label": "Giving in the last 12 months",
+      "description": "Total of completed contributions received in the last 12 months.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "last_12_months"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 30
+    },
+    {
+      "name": "giving_12m_count",
+      "label": "Gifts in the last 12 months",
+      "description": "Number of completed contributions received in the last 12 months.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "COUNT",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "window": {
+          "field": "receive_date",
+          "period": "last_12_months"
+        }
+      },
+      "return_type": "Integer",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 40
+    },
+    {
+      "name": "giving_this_fy_total",
+      "label": "Giving this fiscal year",
+      "description": "Total of completed contributions this fiscal year.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "current_fiscal_year"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 50
+    },
+    {
+      "name": "giving_last_fy_total",
+      "label": "Giving last fiscal year",
+      "description": "Total of completed contributions last fiscal year.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "last_fiscal_year"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 60
+    },
+    {
+      "name": "giving_prior_fy_total",
+      "label": "Giving the fiscal year before last",
+      "description": "Total of completed contributions two fiscal years ago.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "prior_fiscal_year"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 70
+    },
+    {
+      "name": "giving_this_fy_count",
+      "label": "Gifts this fiscal year",
+      "description": "Number of completed contributions this fiscal year.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "COUNT",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "window": {
+          "field": "receive_date",
+          "period": "current_fiscal_year"
+        }
+      },
+      "return_type": "Integer",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 80
+    },
+    {
+      "name": "giving_last_fy_count",
+      "label": "Gifts last fiscal year",
+      "description": "Number of completed contributions last fiscal year.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "COUNT",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "window": {
+          "field": "receive_date",
+          "period": "last_fiscal_year"
+        }
+      },
+      "return_type": "Integer",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 90
+    },
+    {
+      "name": "giving_this_fy_deductible",
+      "label": "Deductible giving this fiscal year",
+      "description": "Total of completed contributions with a tax-deductible financial type, this fiscal year.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ],
+          [
+            "financial_type_id.is_deductible",
+            "=",
+            true
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "current_fiscal_year"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 100
+    },
+    {
+      "name": "giving_last_fy_deductible",
+      "label": "Deductible giving last fiscal year",
+      "description": "Total of completed contributions with a tax-deductible financial type, last fiscal year.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ],
+          [
+            "financial_type_id.is_deductible",
+            "=",
+            true
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "last_fiscal_year"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 110
+    },
+    {
+      "name": "giving_first_amount",
+      "label": "First gift amount",
+      "description": "Amount of the earliest completed contribution.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "FIRST",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "order_by": "receive_date"
+      },
+      "return_type": "Money",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 120
+    },
+    {
+      "name": "giving_first_date",
+      "label": "First gift date",
+      "description": "Date of the earliest completed contribution.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "MIN",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "receive_date"
+      },
+      "return_type": "Date",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 130
+    },
+    {
+      "name": "giving_first_campaign",
+      "label": "First gift campaign",
+      "description": "Campaign ID of the earliest completed contribution.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "FIRST",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "campaign_id",
+        "order_by": "receive_date"
+      },
+      "return_type": "Integer",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 140
+    },
+    {
+      "name": "giving_last_amount",
+      "label": "Last gift amount",
+      "description": "Amount of the most recent completed contribution.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "LAST",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "order_by": "receive_date"
+      },
+      "return_type": "Money",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 150
+    },
+    {
+      "name": "giving_last_date",
+      "label": "Last gift date",
+      "description": "Date of the most recent completed contribution.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "MAX",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "receive_date"
+      },
+      "return_type": "Date",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 160
+    },
+    {
+      "name": "giving_last_campaign",
+      "label": "Last gift campaign",
+      "description": "Campaign ID of the most recent completed contribution.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "LAST",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "campaign_id",
+        "order_by": "receive_date"
+      },
+      "return_type": "Integer",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 170
+    },
+    {
+      "name": "giving_largest_amount",
+      "label": "Largest gift amount",
+      "description": "Amount of the largest completed contribution.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "MAX",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount"
+      },
+      "return_type": "Money",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 180
+    },
+    {
+      "name": "giving_largest_date",
+      "label": "Largest gift date",
+      "description": "Date of the largest completed contribution (the latest one if tied).",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "LAST",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "receive_date",
+        "order_by": "total_amount"
+      },
+      "return_type": "Date",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 190
+    },
+    {
+      "name": "giving_largest_campaign",
+      "label": "Largest gift campaign",
+      "description": "Campaign ID of the largest completed contribution (the latest one if tied).",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "LAST",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "campaign_id",
+        "order_by": "total_amount"
+      },
+      "return_type": "Integer",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 200
+    },
+    {
+      "name": "giving_average_amount",
+      "label": "Average gift",
+      "description": "Average completed contribution, all time.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "AVG",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount"
+      },
+      "return_type": "Money",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 210
+    },
+    {
+      "name": "giving_12m_average",
+      "label": "Average gift, last 12 months",
+      "description": "Average completed contribution received in the last 12 months.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "AVG",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "last_12_months"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 220
+    },
+    {
+      "name": "membership_last_payment_date",
+      "label": "Last membership payment date",
+      "description": "Date of the most recent completed contribution with the Member Dues financial type. Edit the filter if your site uses other financial types for dues.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "MAX",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ],
+          [
+            "financial_type_id:name",
+            "=",
+            "Member Dues"
+          ]
+        ],
+        "field": "receive_date"
+      },
+      "return_type": "Date",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 230
+    },
+    {
+      "name": "membership_last_payment_amount",
+      "label": "Last membership payment amount",
+      "description": "Amount of the most recent completed contribution with the Member Dues financial type.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "LAST",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ],
+          [
+            "financial_type_id:name",
+            "=",
+            "Member Dues"
+          ]
+        ],
+        "field": "total_amount",
+        "order_by": "receive_date"
+      },
+      "return_type": "Money",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 240
+    }
+  ]
+}

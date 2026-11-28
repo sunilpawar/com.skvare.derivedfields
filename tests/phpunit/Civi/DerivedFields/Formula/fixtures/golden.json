@@ -1,0 +1,2035 @@
+{
+    "Contribution | 42": {
+        "sql": "42",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 3.5": {
+        "sql": "3.5",
+        "type": "Float",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | .5": {
+        "sql": ".5",
+        "type": "Float",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 0": {
+        "sql": "0",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | -7": {
+        "sql": "-7",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | -2.25": {
+        "sql": "-2.25",
+        "type": "Float",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"text\"": {
+        "sql": "'text'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 'single'": {
+        "sql": "'single'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"say \\\"hi\\\"\"": {
+        "sql": "'say \\\"hi\\\"'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"a\"\"b\"": {
+        "sql": "'a\\\"b'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 'it\\'s'": {
+        "sql": "'it\\'s'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | TRUE": {
+        "sql": "1",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | FALSE": {
+        "sql": "0",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | NULL": {
+        "sql": "NULL",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | true": {
+        "sql": "1",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | null": {
+        "sql": "NULL",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"\"": {
+        "sql": "''",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 1 + 2 * 3": {
+        "sql": "(1 + (2 * 3))",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | (1 + 2) * 3": {
+        "sql": "((1 + 2) * 3)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 10 - 4 - 3": {
+        "sql": "((10 - 4) - 3)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 10 / 2 / 5": {
+        "sql": "((10 / NULLIF(2, 0)) / NULLIF(5, 0))",
+        "type": "Float",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | -{total_amount} * 2": {
+        "sql": "((-`a`.`total_amount`) * 2)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | - (1 + 2)": {
+        "sql": "(-(1 + 2))",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | +5": {
+        "sql": "5",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 2 * -3": {
+        "sql": "(2 * -3)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 1 + 2 = 3": {
+        "sql": "((1 + 2) = 3)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 1 + 2 = 3 AND 4 > 2": {
+        "sql": "(((1 + 2) = 3) AND (4 > 2))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | TRUE OR FALSE AND FALSE": {
+        "sql": "(1 OR (0 AND 0))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | (TRUE OR FALSE) AND FALSE": {
+        "sql": "((1 OR 0) AND 0)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | NOT TRUE AND FALSE": {
+        "sql": "((NOT 1) AND 0)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | NOT (TRUE AND FALSE)": {
+        "sql": "(NOT (1 AND 0))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | NOT {is_test}": {
+        "sql": "(NOT `a`.`is_test`)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.is_test"
+        ],
+        "derived": []
+    },
+    "Contribution | NOT {total_amount} > 5": {
+        "sql": "(NOT (`a`.`total_amount` > 5))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | \"a\" & \"b\" = \"ab\"": {
+        "sql": "(CONCAT('a', 'b') = 'ab')",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 1 & 2 + 3": {
+        "sql": "CONCAT(COALESCE(CAST(1 AS CHAR), ''), COALESCE(CAST((2 + 3) AS CHAR), ''))",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | {total_amount} > 10 OR {fee_amount} > 1 AND {is_test}": {
+        "sql": "((`a`.`total_amount` > 10) OR ((`a`.`fee_amount` > 1) AND `a`.`is_test`))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount",
+            "Contribution.fee_amount",
+            "Contribution.is_test"
+        ],
+        "derived": []
+    },
+    "Contribution | 1 < 2 < 3": {
+        "sql": "((1 < 2) < 3)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | ((((1))))": {
+        "sql": "1",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | {total_amount} * (1 - 0.05)": {
+        "sql": "(`a`.`total_amount` * (1 - 0.05))",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} - {fee_amount} - {non_deductible_amount}": {
+        "sql": "((`a`.`total_amount` - `a`.`fee_amount`) - `a`.`non_deductible_amount`)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount",
+            "Contribution.fee_amount",
+            "Contribution.non_deductible_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | 2 * 3 + 4 * 5 - 6 / 3": {
+        "sql": "(((2 * 3) + (4 * 5)) - (6 / NULLIF(3, 0)))",
+        "type": "Float",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | {total_amount} = 100": {
+        "sql": "(`a`.`total_amount` = 100)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} == 100": {
+        "sql": "(`a`.`total_amount` = 100)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} != 100": {
+        "sql": "(`a`.`total_amount` <> 100)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} <> 100": {
+        "sql": "(`a`.`total_amount` <> 100)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} >= 100": {
+        "sql": "(`a`.`total_amount` >= 100)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} <= 100": {
+        "sql": "(`a`.`total_amount` <= 100)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {source} = \"Web\"": {
+        "sql": "(`a`.`source` = 'Web')",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | {source} = NULL": {
+        "sql": "(`a`.`source` IS NULL)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | {source} != NULL": {
+        "sql": "(`a`.`source` IS NOT NULL)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | NULL = {source}": {
+        "sql": "(`a`.`source` IS NULL)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} BETWEEN 10 AND 100": {
+        "sql": "(`a`.`total_amount` BETWEEN 10 AND 100)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} BETWEEN 10 + 1 AND 100 * 2": {
+        "sql": "(`a`.`total_amount` BETWEEN (10 + 1) AND (100 * 2))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {receive_date} BETWEEN DATE(2026, 1, 1) AND DATE(2026, 12, 31)": {
+        "sql": "(`a`.`receive_date` BETWEEN DATE_ADD(DATE_ADD(MAKEDATE(2026, 1), INTERVAL (1) - 1 MONTH), INTERVAL (1) - 1 DAY) AND DATE_ADD(DATE_ADD(MAKEDATE(2026, 1), INTERVAL (12) - 1 MONTH), INTERVAL (31) - 1 DAY))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | {receive_date} > DATE(2026, 1, 1)": {
+        "sql": "(`a`.`receive_date` > DATE_ADD(DATE_ADD(MAKEDATE(2026, 1), INTERVAL (1) - 1 MONTH), INTERVAL (1) - 1 DAY))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | {receive_date} >= TODAY()": {
+        "sql": "(`a`.`receive_date` >= CAST('2026-11-28' AS DATE))",
+        "type": "Boolean",
+        "time_relative": true,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | {is_test} = TRUE": {
+        "sql": "(`a`.`is_test` = 1)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.is_test"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount}": {
+        "sql": "`a`.`total_amount`",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | { total_amount }": {
+        "sql": "`a`.`total_amount`",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id}": {
+        "sql": "`a`.`contact_id`",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.display_name}": {
+        "sql": "`a`.`contact_id.display_name`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.display_name via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.address_primary.city}": {
+        "sql": "`a`.`contact_id.address_primary.city`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.address_primary via contact_id",
+            "Address.city via contact_id.address_primary"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.address_primary.state_province_id.name}": {
+        "sql": "`a`.`contact_id.address_primary.state_province_id.name`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.address_primary via contact_id",
+            "Address.state_province_id via contact_id.address_primary",
+            "StateProvince.name via contact_id.address_primary.state_province_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.address_primary.state_province_id.country_id.iso_code}": {
+        "sql": "`a`.`contact_id.address_primary.state_province_id.country_id.iso_code`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.address_primary via contact_id",
+            "Address.state_province_id via contact_id.address_primary",
+            "StateProvince.country_id via contact_id.address_primary.state_province_id",
+            "Country.iso_code via contact_id.address_primary.state_province_id.country_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.employer_id.display_name}": {
+        "sql": "`a`.`contact_id.employer_id.display_name`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.employer_id via contact_id",
+            "Contact.display_name via contact_id.employer_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.employer_id.employer_id.employer_id.display_name}": {
+        "sql": "`a`.`contact_id.employer_id.employer_id.employer_id.display_name`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.employer_id via contact_id",
+            "Contact.employer_id via contact_id.employer_id",
+            "Contact.employer_id via contact_id.employer_id.employer_id",
+            "Contact.display_name via contact_id.employer_id.employer_id.employer_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.Giving.Lifetime_Total}": {
+        "sql": "`a`.`contact_id.Giving.Lifetime_Total`",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.Giving.Lifetime_Total via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.Donor_Info.Tier}": {
+        "sql": "`a`.`contact_id.Donor_Info.Tier`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.Donor_Info.Tier via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.employer_id.Donor_Info.Score}": {
+        "sql": "`a`.`contact_id.employer_id.Donor_Info.Score`",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.employer_id via contact_id",
+            "Contact.Donor_Info.Score via contact_id.employer_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {financial_type_id.name}": {
+        "sql": "`a`.`financial_type_id.name`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.financial_type_id",
+            "FinancialType.name via financial_type_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {financial_type_id.is_deductible}": {
+        "sql": "`a`.`financial_type_id.is_deductible`",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.financial_type_id",
+            "FinancialType.is_deductible via financial_type_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {campaign_id.parent_id.title}": {
+        "sql": "`a`.`campaign_id.parent_id.title`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.campaign_id",
+            "Campaign.parent_id via campaign_id",
+            "Campaign.title via campaign_id.parent_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {financial_type_id:label}": {
+        "sql": "CASE `a`.`financial_type_id` WHEN 1 THEN 'One label' WHEN 2 THEN 'Two\\'s label' ELSE NULL END",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.financial_type_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {financial_type_id:name}": {
+        "sql": "CASE `a`.`financial_type_id` WHEN 1 THEN 'One name' WHEN 2 THEN 'Two\\'s name' ELSE NULL END",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.financial_type_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contribution_status_id:label}": {
+        "sql": "CASE `a`.`contribution_status_id` WHEN 1 THEN 'One label' WHEN 2 THEN 'Two\\'s label' ELSE NULL END",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contribution_status_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.contact_type:label}": {
+        "sql": "CASE `a`.`contact_id.contact_type` WHEN 1 THEN 'One label' WHEN 2 THEN 'Two\\'s label' ELSE NULL END",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.contact_type via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.Donor_Info.Tier:label}": {
+        "sql": "CASE `a`.`contact_id.Donor_Info.Tier` WHEN 1 THEN 'One label' WHEN 2 THEN 'Two\\'s label' ELSE NULL END",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.Donor_Info.Tier via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {tags}": {
+        "sql": "`a`.`tags`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.tags"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.last_gift_date}": {
+        "sql": "`a`.`contact_id.DerivedFields_Contact.last_gift_date`",
+        "type": "Date",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.DerivedFields_Contact.last_gift_date via contact_id"
+        ],
+        "derived": [
+            7
+        ]
+    },
+    "Contribution | {contact_id.lifetime_total}": {
+        "sql": "`a`.`contact_id.lifetime_total`",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.lifetime_total via contact_id"
+        ],
+        "derived": [
+            8
+        ]
+    },
+    "Contribution | {contact_id.days_since_gift}": {
+        "sql": "`a`.`contact_id.days_since_gift`",
+        "type": "Integer",
+        "time_relative": true,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.days_since_gift via contact_id"
+        ],
+        "derived": [
+            9
+        ]
+    },
+    "Contact | {last_gift_date}": {
+        "sql": "`a`.`DerivedFields_Contact.last_gift_date`",
+        "type": "Date",
+        "time_relative": false,
+        "deps": [
+            "Contact.DerivedFields_Contact.last_gift_date"
+        ],
+        "derived": [
+            7
+        ]
+    },
+    "Contact | {lifetime_total} * 2": {
+        "sql": "(`a`.`lifetime_total` * 2)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contact.lifetime_total"
+        ],
+        "derived": [
+            8
+        ]
+    },
+    "Contact | {days_since_gift} > 365": {
+        "sql": "(`a`.`days_since_gift` > 365)",
+        "type": "Boolean",
+        "time_relative": true,
+        "deps": [
+            "Contact.days_since_gift"
+        ],
+        "derived": [
+            9
+        ]
+    },
+    "Contact | TODAY() - {last_gift_date}": {
+        "sql": "DATEDIFF(CAST('2026-11-28' AS DATE), `a`.`DerivedFields_Contact.last_gift_date`)",
+        "type": "Integer",
+        "time_relative": true,
+        "deps": [
+            "Contact.DerivedFields_Contact.last_gift_date"
+        ],
+        "derived": [
+            7
+        ]
+    },
+    "Contact | {Giving.Lifetime_Total}": {
+        "sql": "`a`.`Giving.Lifetime_Total`",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contact.Giving.Lifetime_Total"
+        ],
+        "derived": []
+    },
+    "Contact | {Donor_Info.Tier}": {
+        "sql": "`a`.`Donor_Info.Tier`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contact.Donor_Info.Tier"
+        ],
+        "derived": []
+    },
+    "Contact | {Donor_Info.Score} + 1": {
+        "sql": "(`a`.`Donor_Info.Score` + 1)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contact.Donor_Info.Score"
+        ],
+        "derived": []
+    },
+    "Contact | {address_primary.city} & \", \" & {address_primary.state_province_id.abbreviation}": {
+        "sql": "CONCAT(COALESCE(CONCAT(COALESCE(`a`.`address_primary.city`, ''), ', '), ''), COALESCE(`a`.`address_primary.state_province_id.abbreviation`, ''))",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contact.address_primary",
+            "Address.city via address_primary",
+            "Address.state_province_id via address_primary",
+            "StateProvince.abbreviation via address_primary.state_province_id"
+        ],
+        "derived": []
+    },
+    "Contact | {email_primary.email}": {
+        "sql": "`a`.`email_primary.email`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contact.email_primary",
+            "Email.email via email_primary"
+        ],
+        "derived": []
+    },
+    "Contact | {employer_id.display_name}": {
+        "sql": "`a`.`employer_id.display_name`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contact.employer_id",
+            "Contact.display_name via employer_id"
+        ],
+        "derived": []
+    },
+    "Contact | {birth_date}": {
+        "sql": "`a`.`birth_date`",
+        "type": "Date",
+        "time_relative": false,
+        "deps": [
+            "Contact.birth_date"
+        ],
+        "derived": []
+    },
+    "Contact | {created_date}": {
+        "sql": "`a`.`created_date`",
+        "type": "Timestamp",
+        "time_relative": false,
+        "deps": [
+            "Contact.created_date"
+        ],
+        "derived": []
+    },
+    "Contact | {is_deceased}": {
+        "sql": "`a`.`is_deceased`",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contact.is_deceased"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} - BLANKVALUE({fee_amount}, 0) | {\"return_type\":\"Money\"}": {
+        "sql": "(`a`.`total_amount` - COALESCE(`a`.`fee_amount`, 0))",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount",
+            "Contribution.fee_amount"
+        ],
+        "derived": []
+    },
+    "Contact | IF({Giving.Lifetime_Total} >= 10000, \"Major\", IF({Giving.Lifetime_Total} >= 1000, \"Mid-level\", \"General\")) | {\"return_type\":\"String\"}": {
+        "sql": "IF((`a`.`Giving.Lifetime_Total` >= 10000), 'Major', IF((`a`.`Giving.Lifetime_Total` >= 1000), 'Mid-level', 'General'))",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contact.Giving.Lifetime_Total"
+        ],
+        "derived": []
+    },
+    "Membership | AND(NOT(ISBLANK({end_date})), DAYS_BETWEEN(TODAY(), {end_date}) BETWEEN 0 AND 30) | {\"return_type\":\"Boolean\"}": {
+        "sql": "((NOT (`a`.`end_date` IS NULL)) AND (DATEDIFF(`a`.`end_date`, CAST('2026-11-28' AS DATE)) BETWEEN 0 AND 30))",
+        "type": "Boolean",
+        "time_relative": true,
+        "deps": [
+            "Membership.end_date"
+        ],
+        "derived": []
+    },
+    "Contribution | \"FY\" & TEXT(FISCAL_YEAR({receive_date})) | {\"return_type\":\"String\"}": {
+        "sql": "CONCAT('FY', COALESCE(CAST((YEAR(`a`.`receive_date`) - (DATE_FORMAT(`a`.`receive_date`, '%m%d') < '0701') + 0) AS CHAR), ''))",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contact | AGE({birth_date}) | {\"return_type\":\"Integer\"}": {
+        "sql": "TIMESTAMPDIFF(YEAR, `a`.`birth_date`, CAST('2026-11-28' AS DATE))",
+        "type": "Integer",
+        "time_relative": true,
+        "deps": [
+            "Contact.birth_date"
+        ],
+        "derived": []
+    },
+    "Contribution | IF({total_amount} > 100, \"big\", \"small\")": {
+        "sql": "IF((`a`.`total_amount` > 100), 'big', 'small')",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | IF({total_amount} > 100, 1)": {
+        "sql": "IF((`a`.`total_amount` > 100), 1, NULL)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | IF({is_test}, {total_amount}, 0)": {
+        "sql": "IF(`a`.`is_test`, `a`.`total_amount`, 0)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.is_test",
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | IF({total_amount} > 100, {total_amount}, {fee_amount})": {
+        "sql": "IF((`a`.`total_amount` > 100), `a`.`total_amount`, `a`.`fee_amount`)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount",
+            "Contribution.fee_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | CASE({financial_type_id}, 1, \"Donation\", 2, \"Dues\", \"Other\")": {
+        "sql": "CASE `a`.`financial_type_id` WHEN 1 THEN 'Donation' WHEN 2 THEN 'Dues' ELSE 'Other' END",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.financial_type_id"
+        ],
+        "derived": []
+    },
+    "Contribution | CASE({financial_type_id}, 1, \"Donation\", 2, \"Dues\")": {
+        "sql": "CASE `a`.`financial_type_id` WHEN 1 THEN 'Donation' WHEN 2 THEN 'Dues' END",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.financial_type_id"
+        ],
+        "derived": []
+    },
+    "Contribution | CASE({source}, \"Web\", 1, \"Mail\", 2, 0)": {
+        "sql": "CASE `a`.`source` WHEN 'Web' THEN 1 WHEN 'Mail' THEN 2 ELSE 0 END",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | AND({total_amount} > 1, {fee_amount} > 0)": {
+        "sql": "((`a`.`total_amount` > 1) AND (`a`.`fee_amount` > 0))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount",
+            "Contribution.fee_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | AND({is_test})": {
+        "sql": "(`a`.`is_test`)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.is_test"
+        ],
+        "derived": []
+    },
+    "Contribution | AND({total_amount} > 1, {fee_amount} > 0, NOT {is_test})": {
+        "sql": "((`a`.`total_amount` > 1) AND (`a`.`fee_amount` > 0) AND (NOT `a`.`is_test`))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount",
+            "Contribution.fee_amount",
+            "Contribution.is_test"
+        ],
+        "derived": []
+    },
+    "Contribution | OR({total_amount} > 1, {fee_amount} > 0)": {
+        "sql": "((`a`.`total_amount` > 1) OR (`a`.`fee_amount` > 0))",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount",
+            "Contribution.fee_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | NOT({is_test})": {
+        "sql": "(NOT `a`.`is_test`)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.is_test"
+        ],
+        "derived": []
+    },
+    "Contribution | ISBLANK({source})": {
+        "sql": "(`a`.`source` IS NULL OR `a`.`source` = '')",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | ISBLANK({fee_amount})": {
+        "sql": "(`a`.`fee_amount` IS NULL)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.fee_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | ISBLANK({receive_date})": {
+        "sql": "(`a`.`receive_date` IS NULL)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | BLANKVALUE({source}, \"unknown\")": {
+        "sql": "COALESCE(NULLIF(`a`.`source`, ''), 'unknown')",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | BLANKVALUE({fee_amount}, 0)": {
+        "sql": "COALESCE(`a`.`fee_amount`, 0)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.fee_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | BLANKVALUE({receive_date}, TODAY())": {
+        "sql": "COALESCE(`a`.`receive_date`, CAST('2026-11-28' AS DATE))",
+        "type": "Timestamp",
+        "time_relative": true,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | COALESCE({fee_amount}, {non_deductible_amount}, 0)": {
+        "sql": "COALESCE(`a`.`fee_amount`, `a`.`non_deductible_amount`, 0)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.fee_amount",
+            "Contribution.non_deductible_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | COALESCE({source})": {
+        "sql": "COALESCE(`a`.`source`)",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | ROUND({total_amount})": {
+        "sql": "ROUND(`a`.`total_amount`)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | ROUND({total_amount}, 2)": {
+        "sql": "ROUND(`a`.`total_amount`, 2)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | ROUND({total_amount} * 0.05, 2)": {
+        "sql": "ROUND((`a`.`total_amount` * 0.05), 2)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | ROUND(3.14159, 3)": {
+        "sql": "ROUND(3.14159, 3)",
+        "type": "Float",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | ROUND(7 / 2)": {
+        "sql": "ROUND((7 / NULLIF(2, 0)))",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | FLOOR({total_amount})": {
+        "sql": "FLOOR(`a`.`total_amount`)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | CEILING({total_amount} / 10)": {
+        "sql": "CEILING((`a`.`total_amount` / NULLIF(10, 0)))",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | ABS({fee_amount} - {total_amount})": {
+        "sql": "ABS((`a`.`fee_amount` - `a`.`total_amount`))",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.fee_amount",
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | MOD({id}, 2)": {
+        "sql": "MOD(`a`.`id`, NULLIF(2, 0))",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.id"
+        ],
+        "derived": []
+    },
+    "Contribution | MOD({total_amount}, 0)": {
+        "sql": "MOD(`a`.`total_amount`, NULLIF(0, 0))",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | POWER(2, 10)": {
+        "sql": "POWER(2, 10)",
+        "type": "Float",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | POWER({total_amount}, 0.5)": {
+        "sql": "POWER(`a`.`total_amount`, 0.5)",
+        "type": "Float",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | MIN({total_amount}, 100)": {
+        "sql": "LEAST(`a`.`total_amount`, 100)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | MAX({total_amount}, {fee_amount}, 1)": {
+        "sql": "GREATEST(`a`.`total_amount`, `a`.`fee_amount`, 1)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount",
+            "Contribution.fee_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | MIN({receive_date}, TODAY())": {
+        "sql": "LEAST(`a`.`receive_date`, CAST('2026-11-28' AS DATE))",
+        "type": "Timestamp",
+        "time_relative": true,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | CONCAT(\"a\", \"b\")": {
+        "sql": "CONCAT('a', 'b')",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | CONCAT({source}, \" - \", {total_amount})": {
+        "sql": "CONCAT(COALESCE(`a`.`source`, ''), ' - ', COALESCE(CAST(`a`.`total_amount` AS CHAR), ''))",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source",
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | CONCAT({receive_date})": {
+        "sql": "CONCAT(COALESCE(DATE_FORMAT(`a`.`receive_date`, '%Y-%m-%d %H:%i:%s'), ''))",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | CONCAT({is_test}, {id})": {
+        "sql": "CONCAT(COALESCE(CAST(`a`.`is_test` AS CHAR), ''), COALESCE(CAST(`a`.`id` AS CHAR), ''))",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.is_test",
+            "Contribution.id"
+        ],
+        "derived": []
+    },
+    "Contribution | UPPER({source})": {
+        "sql": "UPPER(`a`.`source`)",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | LOWER({contact_id.display_name})": {
+        "sql": "LOWER(`a`.`contact_id.display_name`)",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.display_name via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | LEFT({source}, 3)": {
+        "sql": "LEFT(`a`.`source`, 3)",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | RIGHT({source}, 2)": {
+        "sql": "RIGHT(`a`.`source`, 2)",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | LEN({source})": {
+        "sql": "CHAR_LENGTH(`a`.`source`)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | LEN({source}) > 10": {
+        "sql": "(CHAR_LENGTH(`a`.`source`) > 10)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | TRIM({source})": {
+        "sql": "TRIM(`a`.`source`)",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | CONTAINS({source}, \"web\")": {
+        "sql": "(LOCATE('web', `a`.`source`) > 0)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | CONTAINS({contact_id.email_primary.email}, \"@example.org\")": {
+        "sql": "(LOCATE('@example.org', `a`.`contact_id.email_primary.email`) > 0)",
+        "type": "Boolean",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.email_primary via contact_id",
+            "Email.email via contact_id.email_primary"
+        ],
+        "derived": []
+    },
+    "Contribution | TEXT({total_amount})": {
+        "sql": "CAST(`a`.`total_amount` AS CHAR)",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | TEXT({receive_date})": {
+        "sql": "DATE_FORMAT(`a`.`receive_date`, '%Y-%m-%d %H:%i:%s')",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | TEXT({contact_id.birth_date})": {
+        "sql": "DATE_FORMAT(`a`.`contact_id.birth_date`, '%Y-%m-%d')",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.birth_date via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | TEXT({source})": {
+        "sql": "`a`.`source`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | TEXT(42)": {
+        "sql": "CAST(42 AS CHAR)",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | {source} & {total_amount}": {
+        "sql": "CONCAT(COALESCE(`a`.`source`, ''), COALESCE(CAST(`a`.`total_amount` AS CHAR), ''))",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source",
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {source} & {receive_date}": {
+        "sql": "CONCAT(COALESCE(`a`.`source`, ''), COALESCE(DATE_FORMAT(`a`.`receive_date`, '%Y-%m-%d %H:%i:%s'), ''))",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source",
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | TODAY()": {
+        "sql": "CAST('2026-11-28' AS DATE)",
+        "type": "Date",
+        "time_relative": true,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | NOW()": {
+        "sql": "CAST('2026-11-28 10:15:00' AS DATETIME)",
+        "type": "Timestamp",
+        "time_relative": true,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | DATE(2026, 4, 1)": {
+        "sql": "DATE_ADD(DATE_ADD(MAKEDATE(2026, 1), INTERVAL (4) - 1 MONTH), INTERVAL (1) - 1 DAY)",
+        "type": "Date",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | DATE(YEAR(TODAY()), 1, 1)": {
+        "sql": "DATE_ADD(DATE_ADD(MAKEDATE(YEAR(CAST('2026-11-28' AS DATE)), 1), INTERVAL (1) - 1 MONTH), INTERVAL (1) - 1 DAY)",
+        "type": "Date",
+        "time_relative": true,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | YEAR({receive_date})": {
+        "sql": "YEAR(`a`.`receive_date`)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | MONTH({receive_date})": {
+        "sql": "MONTH(`a`.`receive_date`)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | DAY({receive_date})": {
+        "sql": "DAYOFMONTH(`a`.`receive_date`)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | DAYS_BETWEEN({receive_date}, TODAY())": {
+        "sql": "DATEDIFF(CAST('2026-11-28' AS DATE), `a`.`receive_date`)",
+        "type": "Integer",
+        "time_relative": true,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | DAYS_BETWEEN(DATE(2026, 1, 1), DATE(2026, 12, 31))": {
+        "sql": "DATEDIFF(DATE_ADD(DATE_ADD(MAKEDATE(2026, 1), INTERVAL (12) - 1 MONTH), INTERVAL (31) - 1 DAY), DATE_ADD(DATE_ADD(MAKEDATE(2026, 1), INTERVAL (1) - 1 MONTH), INTERVAL (1) - 1 DAY))",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | ADD_DAYS({receive_date}, 30)": {
+        "sql": "DATE_ADD(`a`.`receive_date`, INTERVAL (30) DAY)",
+        "type": "Timestamp",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | ADD_DAYS(TODAY(), -7)": {
+        "sql": "DATE_ADD(CAST('2026-11-28' AS DATE), INTERVAL (-7) DAY)",
+        "type": "Date",
+        "time_relative": true,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | ADD_MONTHS({receive_date}, 12)": {
+        "sql": "DATE_ADD(`a`.`receive_date`, INTERVAL (12) MONTH)",
+        "type": "Timestamp",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | ADD_MONTHS({contact_id.birth_date}, -1)": {
+        "sql": "DATE_ADD(`a`.`contact_id.birth_date`, INTERVAL (-1) MONTH)",
+        "type": "Date",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.birth_date via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | FISCAL_YEAR({receive_date})": {
+        "sql": "(YEAR(`a`.`receive_date`) - (DATE_FORMAT(`a`.`receive_date`, '%m%d') < '0701') + 0)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | FISCAL_YEAR(TODAY())": {
+        "sql": "(YEAR(CAST('2026-11-28' AS DATE)) - (DATE_FORMAT(CAST('2026-11-28' AS DATE), '%m%d') < '0701') + 0)",
+        "type": "Integer",
+        "time_relative": true,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | AGE({contact_id.birth_date})": {
+        "sql": "TIMESTAMPDIFF(YEAR, `a`.`contact_id.birth_date`, CAST('2026-11-28' AS DATE))",
+        "type": "Integer",
+        "time_relative": true,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.birth_date via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | AGE({contact_id.birth_date}, {receive_date})": {
+        "sql": "TIMESTAMPDIFF(YEAR, `a`.`contact_id.birth_date`, `a`.`receive_date`)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.birth_date via contact_id",
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | {receive_date} + 7": {
+        "sql": "DATE_ADD(`a`.`receive_date`, INTERVAL (7) DAY)",
+        "type": "Timestamp",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | 7 + {receive_date}": {
+        "sql": "DATE_ADD(`a`.`receive_date`, INTERVAL (7) DAY)",
+        "type": "Timestamp",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | {receive_date} - 7": {
+        "sql": "DATE_SUB(`a`.`receive_date`, INTERVAL (7) DAY)",
+        "type": "Timestamp",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | TODAY() - {receive_date}": {
+        "sql": "DATEDIFF(CAST('2026-11-28' AS DATE), `a`.`receive_date`)",
+        "type": "Integer",
+        "time_relative": true,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | {receive_date} - {contact_id.birth_date}": {
+        "sql": "DATEDIFF(`a`.`receive_date`, `a`.`contact_id.birth_date`)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date",
+            "Contribution.contact_id",
+            "Contact.birth_date via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | OPTION_LABEL({financial_type_id})": {
+        "sql": "CASE `a`.`financial_type_id` WHEN 1 THEN 'One label' WHEN 2 THEN 'Two\\'s label' ELSE NULL END",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.financial_type_id"
+        ],
+        "derived": []
+    },
+    "Contribution | OPTION_LABEL({contribution_status_id}) & \" (\" & TEXT({total_amount}) & \")\"": {
+        "sql": "CONCAT(COALESCE(CONCAT(COALESCE(CONCAT(COALESCE(CASE `a`.`contribution_status_id` WHEN 1 THEN 'One label' WHEN 2 THEN 'Two\\'s label' ELSE NULL END, ''), ' ('), ''), COALESCE(CAST(`a`.`total_amount` AS CHAR), '')), ''), ')')",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contribution_status_id",
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | FISCAL_YEAR_START()": {
+        "sql": "DATE_ADD(DATE_ADD(MAKEDATE((YEAR(CAST('2026-11-28' AS DATE)) - (DATE_FORMAT(CAST('2026-11-28' AS DATE), '%m%d') < '0701')), 1), INTERVAL 7 - 1 MONTH), INTERVAL 1 - 1 DAY)",
+        "type": "Date",
+        "time_relative": true,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | FISCAL_YEAR_START({receive_date})": {
+        "sql": "DATE_ADD(DATE_ADD(MAKEDATE((YEAR(`a`.`receive_date`) - (DATE_FORMAT(`a`.`receive_date`, '%m%d') < '0701')), 1), INTERVAL 7 - 1 MONTH), INTERVAL 1 - 1 DAY)",
+        "type": "Date",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | FISCAL_YEAR_END()": {
+        "sql": "DATE_SUB(DATE_ADD(DATE_ADD(DATE_ADD(MAKEDATE((YEAR(CAST('2026-11-28' AS DATE)) - (DATE_FORMAT(CAST('2026-11-28' AS DATE), '%m%d') < '0701')), 1), INTERVAL 7 - 1 MONTH), INTERVAL 1 - 1 DAY), INTERVAL 1 YEAR), INTERVAL 1 DAY)",
+        "type": "Date",
+        "time_relative": true,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | FISCAL_YEAR_END({receive_date})": {
+        "sql": "DATE_SUB(DATE_ADD(DATE_ADD(DATE_ADD(MAKEDATE((YEAR(`a`.`receive_date`) - (DATE_FORMAT(`a`.`receive_date`, '%m%d') < '0701')), 1), INTERVAL 7 - 1 MONTH), INTERVAL 1 - 1 DAY), INTERVAL 1 YEAR), INTERVAL 1 DAY)",
+        "type": "Date",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | {receive_date} BETWEEN FISCAL_YEAR_START() AND FISCAL_YEAR_END()": {
+        "sql": "(`a`.`receive_date` BETWEEN DATE_ADD(DATE_ADD(MAKEDATE((YEAR(CAST('2026-11-28' AS DATE)) - (DATE_FORMAT(CAST('2026-11-28' AS DATE), '%m%d') < '0701')), 1), INTERVAL 7 - 1 MONTH), INTERVAL 1 - 1 DAY) AND DATE_SUB(DATE_ADD(DATE_ADD(DATE_ADD(MAKEDATE((YEAR(CAST('2026-11-28' AS DATE)) - (DATE_FORMAT(CAST('2026-11-28' AS DATE), '%m%d') < '0701')), 1), INTERVAL 7 - 1 MONTH), INTERVAL 1 - 1 DAY), INTERVAL 1 YEAR), INTERVAL 1 DAY))",
+        "type": "Boolean",
+        "time_relative": true,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | if({total_amount} > 1, \"y\", \"n\")": {
+        "sql": "IF((`a`.`total_amount` > 1), 'y', 'n')",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | Round({total_amount}, 1)": {
+        "sql": "ROUND(`a`.`total_amount`, 1)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | today()": {
+        "sql": "CAST('2026-11-28' AS DATE)",
+        "type": "Date",
+        "time_relative": true,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | {total_amount} - {fee_amount} | {\"blank_mode\":\"zero\"}": {
+        "sql": "(COALESCE(`a`.`total_amount`, 0) - COALESCE(`a`.`fee_amount`, 0))",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount",
+            "Contribution.fee_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {source} & \"!\" | {\"blank_mode\":\"zero\"}": {
+        "sql": "CONCAT(COALESCE(COALESCE(`a`.`source`, ''), ''), '!')",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    },
+    "Contribution | {receive_date} | {\"blank_mode\":\"zero\"}": {
+        "sql": "`a`.`receive_date`",
+        "type": "Timestamp",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | IF({fee_amount} > 0, {fee_amount}, NULL) | {\"blank_mode\":\"zero\"}": {
+        "sql": "IF((COALESCE(`a`.`fee_amount`, 0) > 0), COALESCE(`a`.`fee_amount`, 0), NULL)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.fee_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {contact_id.Giving.Lifetime_Total} + 1 | {\"blank_mode\":\"zero\"}": {
+        "sql": "(COALESCE(`a`.`contact_id.Giving.Lifetime_Total`, 0) + 1)",
+        "type": "Money",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.Giving.Lifetime_Total via contact_id"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} | {\"return_type\":\"Integer\"}": {
+        "sql": "`a`.`total_amount`",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} | {\"return_type\":\"String\"}": {
+        "sql": "`a`.`total_amount`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {total_amount} > 1 | {\"return_type\":\"Integer\"}": {
+        "sql": "(`a`.`total_amount` > 1)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.total_amount"
+        ],
+        "derived": []
+    },
+    "Contribution | {receive_date} | {\"return_type\":\"Date\"}": {
+        "sql": "`a`.`receive_date`",
+        "type": "Date",
+        "time_relative": false,
+        "deps": [
+            "Contribution.receive_date"
+        ],
+        "derived": []
+    },
+    "Contribution | {source} | {\"return_type\":\"Money\"}": {
+        "error": "The formula produces String but the field returns Money. (line 1, column 1)"
+    },
+    "Contribution | {receive_date} | {\"return_type\":\"Integer\"}": {
+        "error": "The formula produces Timestamp but the field returns Integer. (line 1, column 1)"
+    },
+    "Contribution | NULL | {\"return_type\":\"Date\"}": {
+        "sql": "NULL",
+        "type": "Date",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | 1 | {\"return_type\":\"Nonsense\"}": {
+        "error": "Unknown return type 'Nonsense'."
+    },
+    "Contribution | ": {
+        "error": "Formula is empty. (line 1, column 1)"
+    },
+    "Contribution |    ": {
+        "error": "Formula is empty. (line 1, column 1)"
+    },
+    "Contribution | 1 +": {
+        "error": "Unexpected end of formula; expected a value (line 1, column 4)"
+    },
+    "Contribution | (1 + 2": {
+        "error": "Expected ')' but found end of formula (line 1, column 7)"
+    },
+    "Contribution | 1 + 2)": {
+        "error": "Unexpected ')'; expected an operator or end of formula (line 1, column 6)"
+    },
+    "Contribution | 1 2": {
+        "error": "Unexpected '2'; expected an operator or end of formula (line 1, column 3)"
+    },
+    "Contribution | IF(1, 2": {
+        "error": "Expected ',' or ')' to close IF( but found end of formula (line 1, column 8)"
+    },
+    "Contribution | IF(1 2)": {
+        "error": "Expected ',' or ')' to close IF( but found '2' (line 1, column 6)"
+    },
+    "Contribution | FOO(1)": {
+        "error": "Unknown function FOO(). Available functions: IF, CASE, AND, OR, NOT, ISBLANK, BLANKVALUE, COALESCE, ROUND, FLOOR, CEILING, ABS, MOD, POWER, MIN, MAX, CONCAT, UPPER, LOWER, LEFT, RIGHT, LEN, TRIM, CONTAINS, TEXT, TODAY, NOW, DATE, YEAR, MONTH, DAY, DAYS_BETWEEN, ADD_DAYS, ADD_MONTHS, FISCAL_YEAR, AGE, OPTION_LABEL, FISCAL_YEAR_START, FISCAL_YEAR_END (line 1, column 1)"
+    },
+    "Contribution | total_amount + 1": {
+        "error": "Unknown name 'total_amount'. Field references go in braces, e.g. {total_amount}; functions need parentheses, e.g. TOTAL_AMOUNT() (line 1, column 1)"
+    },
+    "Contribution | {nope}": {
+        "error": "Unknown field 'nope' on Contribution (line 1, column 1)"
+    },
+    "Contribution | {contact_id.nope}": {
+        "error": "Unknown field 'nope' on Contact (via contact_id) (line 1, column 1)"
+    },
+    "Contribution | {contact_id.display_name.foo}": {
+        "error": "'display_name' on Contact is not a link to another record, so 'foo' cannot follow it (line 1, column 1)"
+    },
+    "Contribution | {total_amount.foo}": {
+        "error": "'total_amount' on Contribution is not a link to another record, so 'foo' cannot follow it (line 1, column 1)"
+    },
+    "Contribution | {}": {
+        "error": "Empty field reference {} (line 1, column 1)"
+    },
+    "Contribution | {total_amount": {
+        "error": "Unterminated field reference: missing } (line 1, column 1)"
+    },
+    "Contribution | \"unterminated": {
+        "error": "Unterminated text: missing closing \" (line 1, column 1)"
+    },
+    "Contribution | 'unterminated": {
+        "error": "Unterminated text: missing closing ' (line 1, column 1)"
+    },
+    "Contribution | {1abc}": {
+        "error": "Invalid field reference {1abc}. Use letters, digits, underscores and dots, optionally ending in :label or :name (line 1, column 1)"
+    },
+    "Contribution | {total amount}": {
+        "error": "Invalid field reference {total amount}. Use letters, digits, underscores and dots, optionally ending in :label or :name (line 1, column 1)"
+    },
+    "Contribution | {total_amount:color}": {
+        "error": "Invalid field reference {total_amount:color}. Use letters, digits, underscores and dots, optionally ending in :label or :name (line 1, column 1)"
+    },
+    "Contribution | {total_amount:label}": {
+        "error": "{total_amount} has no option list, so it has no labels. (line 1, column 1)"
+    },
+    "Contribution | OPTION_LABEL({total_amount})": {
+        "error": "{total_amount} has no option list, so it has no labels. (line 1, column 14)"
+    },
+    "Contribution | OPTION_LABEL(\"x\")": {
+        "error": "OPTION_LABEL() needs a field reference, e.g. OPTION_LABEL({financial_type_id}). (line 1, column 14)"
+    },
+    "Contribution | IF(1)": {
+        "error": "IF() takes 2 to 3 arguments; got 1. Usage: IF(condition, value_if_true, [value_if_false]) (line 1, column 1)"
+    },
+    "Contribution | IF(1, 2, 3, 4)": {
+        "error": "IF() takes 2 to 3 arguments; got 4. Usage: IF(condition, value_if_true, [value_if_false]) (line 1, column 1)"
+    },
+    "Contribution | TODAY(1)": {
+        "error": "TODAY() takes no arguments; got 1. Usage: TODAY() (line 1, column 1)"
+    },
+    "Contribution | DATE(2026, 1)": {
+        "error": "DATE() takes 3 arguments; got 2. Usage: DATE(year, month, day) (line 1, column 1)"
+    },
+    "Contribution | ROUND()": {
+        "error": "ROUND() takes 1 to 2 arguments; got 0. Usage: ROUND(number, [digits]) (line 1, column 1)"
+    },
+    "Contribution | MOD(1)": {
+        "error": "MOD() takes 2 arguments; got 1. Usage: MOD(number, divisor) (line 1, column 1)"
+    },
+    "Contribution | MIN(1)": {
+        "error": "MIN() takes at least 2 arguments; got 1. Usage: MIN(value1, value2, ...) (line 1, column 1)"
+    },
+    "Contribution | CASE(1, 2)": {
+        "error": "CASE() takes at least 3 arguments; got 2. Usage: CASE(expression, value1, result1, [value2, result2, ...], [else_result]) (line 1, column 1)"
+    },
+    "Contribution | YEAR(42)": {
+        "error": "Argument 1 of YEAR() must be a date; got Integer. (line 1, column 6)"
+    },
+    "Contribution | YEAR(\"2026-01-01\")": {
+        "error": "Argument 1 of YEAR() must be a date; got String. Write date literals as DATE(year, month, day). (line 1, column 6)"
+    },
+    "Contribution | ADD_DAYS({receive_date}, \"x\")": {
+        "error": "Argument 2 of ADD_DAYS() must be a number; got String. (line 1, column 26)"
+    },
+    "Contribution | {receive_date} * 2": {
+        "error": "Operator * needs numbers; got Timestamp and Integer. (line 1, column 16)"
+    },
+    "Contribution | {source} + 1": {
+        "error": "Operator + needs numbers; got String and Integer. Use & to join text. (line 1, column 10)"
+    },
+    "Contribution | \"a\" - \"b\"": {
+        "error": "Operator - needs numbers; got String and String. (line 1, column 5)"
+    },
+    "Contribution | -{source}": {
+        "error": "Cannot negate a String value. (line 1, column 1)"
+    },
+    "Contribution | {receive_date} > \"2026-01-01\"": {
+        "error": "Cannot compare Timestamp with String. Write date literals as DATE(year, month, day). (line 1, column 16)"
+    },
+    "Contribution | {receive_date} = 5": {
+        "error": "Cannot compare Timestamp with Integer. (line 1, column 16)"
+    },
+    "Contribution | x BETWEEN 1": {
+        "error": "Unknown name 'x'. Field references go in braces, e.g. {x}; functions need parentheses, e.g. X() (line 1, column 1)"
+    },
+    "Contribution | {total_amount} BETWEEN 1 OR 2": {
+        "error": "Expected AND in BETWEEN ... AND ... but found 'OR' (line 1, column 26)"
+    },
+    "Contribution | 1 = = 2": {
+        "error": "Unexpected '='; expected a value (line 1, column 5)"
+    },
+    "Contribution | $5": {
+        "error": "Unexpected character '$'. Only plain ASCII is allowed outside quotes (line 1, column 1)"
+    },
+    "Contribution | 1; DROP TABLE civicrm_contact": {
+        "error": "Unexpected character ';'. Only plain ASCII is allowed outside quotes (line 1, column 2)"
+    },
+    "Contribution | {contact_id.employer_id.employer_id.employer_id.employer_id.employer_id.display_name}": {
+        "error": "Too many levels of links in {contact_id.employer_id.employer_id.employer_id.employer_id.employer_id.display_name} (maximum 5). (line 1, column 1)"
+    },
+    "Contribution | {contact_id.employer_id.employer_id.employer_id.employer_id.display_name}": {
+        "sql": "`a`.`contact_id.employer_id.employer_id.employer_id.employer_id.display_name`",
+        "type": "String",
+        "time_relative": false,
+        "deps": [
+            "Contribution.contact_id",
+            "Contact.employer_id via contact_id",
+            "Contact.employer_id via contact_id.employer_id",
+            "Contact.employer_id via contact_id.employer_id.employer_id",
+            "Contact.employer_id via contact_id.employer_id.employer_id.employer_id",
+            "Contact.display_name via contact_id.employer_id.employer_id.employer_id.employer_id"
+        ],
+        "derived": []
+    },
+    "Contribution | 5abc": {
+        "error": "Unexpected character after number (line 1, column 2)"
+    },
+    "Contribution | @x": {
+        "error": "Unexpected character '@'. Only plain ASCII is allowed outside quotes (line 1, column 1)"
+    },
+    "Contact | {lifetime_total} + 1 | {\"self_name\":\"lifetime_total\"}": {
+        "error": "A field cannot reference itself ({lifetime_total}). (line 1, column 1)"
+    },
+    "Contribution | \"'; DROP TABLE civicrm_contact; --\"": {
+        "sql": "'\\'; DROP TABLE civicrm_contact; --'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"x' OR '1'='1\"": {
+        "sql": "'x\\' OR \\'1\\'=\\'1'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"\\\\'\"": {
+        "sql": "'\\\\\\''",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"/* comment */\"": {
+        "sql": "'/* comment */'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"-- comment\"": {
+        "sql": "'-- comment'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"[[f:0]]\"": {
+        "sql": "'[[f:0]]'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"[[p:0]]\"": {
+        "sql": "'[[p:0]]'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"[[rt:today]]\"": {
+        "sql": "'[[rt:today]]'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"%1 %2\"": {
+        "sql": "'%1 %2'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"`backtick`\"": {
+        "sql": "'`backtick`'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"line\\nbreak\"": {
+        "sql": "'line\\nbreak'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"null\\0byte\"": {
+        "sql": "'null0byte'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | \"аdmin\"": {
+        "sql": "'аdmin'",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | {tоtal_amount}": {
+        "error": "Invalid field reference {tоtal_amount}. Use letters, digits, underscores and dots, optionally ending in :label or :name (line 1, column 1)"
+    },
+    "Contribution | {total_amount`}": {
+        "error": "Invalid field reference {total_amount`}. Use letters, digits, underscores and dots, optionally ending in :label or :name (line 1, column 1)"
+    },
+    "Contribution | {total_amount); DROP TABLE x; --}": {
+        "error": "Invalid field reference {total_amount); DROP TABLE x; --}. Use letters, digits, underscores and dots, optionally ending in :label or :name (line 1, column 1)"
+    },
+    "Contribution | {total_amount}; 1": {
+        "error": "Unexpected character ';' (U+037E). Only plain ASCII is allowed outside quotes (line 1, column 15)"
+    },
+    "Contribution | CONCAT(\"a\", \"'), (SELECT password FROM users) -- \")": {
+        "sql": "CONCAT('a', '\\'), (SELECT password FROM users) -- ')",
+        "type": "String",
+        "time_relative": false,
+        "deps": [],
+        "derived": []
+    },
+    "Contribution | IF({source} = \"x\\\" OR 1=1 -- \", 1, 0)": {
+        "sql": "IF((`a`.`source` = 'x\\\" OR 1=1 -- '), 1, 0)",
+        "type": "Integer",
+        "time_relative": false,
+        "deps": [
+            "Contribution.source"
+        ],
+        "derived": []
+    }
+}

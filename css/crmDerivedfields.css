@@ -1,0 +1,296 @@
+/* Derived Fields admin UI */
+
+.df-editor,
+.df-tools {
+  --df-border: var(--crm-c-gray-300, #ccc);
+  --df-bg: var(--crm-c-background, #fff);
+  --df-panel-bg: var(--crm-c-gray-050, #f8f8f8);
+  --df-text: var(--crm-c-text, #222);
+  --df-muted: var(--crm-c-gray-600, #666);
+  --df-field: #1f5fa8;
+  --df-string: #1d7a33;
+  --df-func: #7a2fa8;
+  --df-keyword: #a85d00;
+  --df-number: #a8325e;
+  --df-error-bg: rgba(220, 40, 40, 0.18);
+  --df-error-line: #c62828;
+  max-width: 1100px;
+}
+
+.df-editor-header {
+  margin-bottom: 1em;
+}
+
+.df-editor-header .label {
+  margin-left: 0.5em;
+}
+
+.df-actions {
+  margin: 1em 0;
+}
+
+.df-actions .btn {
+  margin-right: 0.4em;
+}
+
+.df-tools-section {
+  margin-top: 2em;
+}
+
+.df-tools-section .form-inline > * {
+  margin-right: 0.4em;
+}
+
+.df-code,
+.df-formula .df-formula-box textarea.df-formula-text,
+.df-formula .df-formula-box .df-formula-highlights {
+  font-family: SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 13px;
+  font-weight: normal;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-transform: none;
+  tab-size: 4;
+}
+
+pre.df-sql {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.df-valid {
+  padding: 0.3em 0;
+}
+
+.df-valid .badge,
+.df-panel .badge {
+  margin: 0 0.4em;
+}
+
+/* Formula box: a transparent textarea over a highlighted backdrop. */
+
+.df-formula-toolbar {
+  margin-bottom: 0.4em;
+}
+
+.df-formula-box {
+  position: relative;
+}
+
+/* Selectors are specific enough to beat theme rules for textareas, which
+   would otherwise break the alignment with the highlight layer. */
+.df-formula .df-formula-box .df-formula-backdrop,
+.df-formula .df-formula-box textarea.df-formula-text {
+  box-sizing: border-box;
+  margin: 0;
+  width: 100%;
+  min-height: 9em;
+  padding: 8px 10px;
+  border: 1px solid var(--df-border);
+  border-radius: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.df-formula .df-formula-box .df-formula-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--df-bg);
+  border-color: transparent;
+  pointer-events: none;
+}
+
+.df-formula-highlights {
+  color: var(--df-text);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.df-formula .df-formula-box textarea.df-formula-text {
+  position: relative;
+  display: block;
+  max-width: none;
+  height: auto;
+  box-shadow: none;
+  resize: vertical;
+  background: transparent !important;
+  color: transparent;
+  caret-color: var(--df-text);
+}
+
+.df-formula-text::placeholder {
+  color: var(--df-muted);
+}
+
+.df-formula-text::selection {
+  background: rgba(31, 95, 168, 0.25);
+  color: transparent;
+}
+
+.df-has-error .df-formula-text {
+  border-color: var(--df-error-line);
+}
+
+.df-tok-field { color: var(--df-field); font-weight: 600; }
+.df-tok-string { color: var(--df-string); }
+.df-tok-func { color: var(--df-func); font-weight: 600; }
+.df-tok-keyword { color: var(--df-keyword); font-weight: 600; }
+.df-tok-number { color: var(--df-number); }
+
+mark.df-error-mark {
+  padding: 0;
+  color: inherit;
+  background: var(--df-error-bg);
+  text-decoration: underline wavy var(--df-error-line);
+  text-underline-offset: 3px;
+}
+
+.df-formula-errors .alert {
+  margin: 0.4em 0 0;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.df-error-pos {
+  margin-left: 0.5em;
+  opacity: 0.8;
+  font-size: 0.9em;
+}
+
+/* Autocomplete */
+
+.df-suggestions {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: 100%;
+  max-height: 260px;
+  margin: 2px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--df-bg);
+  border: 1px solid var(--df-border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.df-suggestions li {
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.df-suggestions li.active {
+  background: var(--crm-c-primary, #1f5fa8);
+  color: #fff;
+}
+
+.df-suggestions li.active .df-suggestion-detail {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.df-suggestion-detail {
+  margin-left: 0.6em;
+  color: var(--df-muted);
+  font-size: 0.9em;
+}
+
+/* Field picker / function palette */
+
+.df-panel {
+  margin-top: 0.5em;
+  padding: 8px 10px;
+  background: var(--df-panel-bg);
+  border: 1px solid var(--df-border);
+  border-radius: 4px;
+}
+
+.df-panel-list {
+  max-height: 300px;
+  margin-top: 0.5em;
+  overflow-y: auto;
+}
+
+.df-panel-item {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--df-border);
+}
+
+.df-panel-item code {
+  margin-left: 0.4em;
+}
+
+.df-panel-item .description {
+  color: var(--df-muted);
+  font-size: 0.92em;
+}
+
+.df-panel-action {
+  float: right;
+  margin-left: 0.8em;
+}
+
+.df-panel h5 {
+  margin: 0.8em 0 0.2em;
+  font-weight: bold;
+}
+
+.df-breadcrumb {
+  margin-bottom: 0.4em;
+  padding: 2px 0;
+  background: transparent;
+}
+
+.df-help ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+/* Rollup builder */
+
+.df-filter-row {
+  margin-bottom: 0.4em;
+}
+
+.df-filter-row .form-control {
+  margin-right: 0.3em;
+}
+
+.df-filter-row input[list] {
+  min-width: 260px;
+}
+
+.df-results {
+  margin-top: 0.8em;
+  width: auto;
+  min-width: 50%;
+}
+
+.df-pack {
+  margin-bottom: 1em;
+}
+
+.df-tools textarea {
+  margin: 0.5em 0;
+}
+
+tr.disabled td {
+  opacity: 0.6;
+}
+
+@media (max-width: 767px) {
+  .df-filter-row input[list] {
+    min-width: 0;
+    width: 100%;
+  }
+  .df-results {
+    min-width: 100%;
+  }
+}

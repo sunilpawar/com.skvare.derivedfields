@@ -1,0 +1,112 @@
+<div class="df-rollup form-horizontal">
+  <datalist id="df-child-fields-{{ $id }}">
+    <option ng-repeat="f in $ctrl.childFields" value="{{ f.name }}">{{ f.label }}</option>
+  </datalist>
+
+  <div class="form-group">
+    <label class="col-sm-3 control-label" for="df-child-{{ $id }}">{{:: ts('Aggregate records of') }}</label>
+    <div class="col-sm-9">
+      <select id="df-child-{{ $id }}" class="form-control" ng-model="$ctrl.definition.child" ng-change="$ctrl.onChildChange()"
+        ng-options="c.child as c.child_label + ' (' + c.child + ')' for c in $ctrl.children()">
+        <option value="">{{:: ts('- select child records -') }}</option>
+      </select>
+      <p class="help-block" ng-if="!$ctrl.children().length">{{:: ts('No linked record types found for this entity.') }}</p>
+    </div>
+  </div>
+
+  <div class="form-group" ng-if="$ctrl.definition.child">
+    <label class="col-sm-3 control-label" for="df-link-{{ $id }}">{{:: ts('Linked by') }}</label>
+    <div class="col-sm-9">
+      <select id="df-link-{{ $id }}" class="form-control" ng-model="$ctrl.definition.link"
+        ng-options="l.link as l.link_label + ' (' + l.link + ')' for l in $ctrl.childLinks()"></select>
+      <p class="help-block">{{:: ts('The field on each child record that points to this record.') }}</p>
+    </div>
+  </div>
+
+  <div class="form-group" ng-if="$ctrl.definition.child">
+    <label class="col-sm-3 control-label" for="df-agg-{{ $id }}">{{:: ts('Calculate') }}</label>
+    <div class="col-sm-3">
+      <select id="df-agg-{{ $id }}" class="form-control" ng-model="$ctrl.definition.aggregate"
+        ng-options="a.id as a.label for a in $ctrl.meta.aggregates"></select>
+    </div>
+    <div class="col-sm-6" ng-if="$ctrl.needsField()">
+      <select class="form-control" ng-model="$ctrl.definition.field" aria-label="{{:: ts('Field to aggregate') }}"
+        ng-options="f.name as (f.label || f.name) + ' (' + f.name + ')' for f in $ctrl.aggregatableFields()">
+        <option value="">{{:: ts('- field -') }}</option>
+      </select>
+    </div>
+    <div class="col-sm-6" ng-if="!$ctrl.needsField()">
+      <select class="form-control" ng-model="$ctrl.definition.field" aria-label="{{:: ts('Count non-blank values of (optional)') }}"
+        ng-options="f.name as (f.label || f.name) for f in $ctrl.childFields">
+        <option value="">{{:: ts('all matching records') }}</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="form-group" ng-if="$ctrl.definition.child && $ctrl.needsOrder()">
+    <label class="col-sm-3 control-label" for="df-order-{{ $id }}">{{:: ts('First/last by') }}</label>
+    <div class="col-sm-9">
+      <select id="df-order-{{ $id }}" class="form-control" ng-model="$ctrl.definition.order_by"
+        ng-options="f.name as (f.label || f.name) + ' (' + f.name + ')' for f in $ctrl.childFields">
+        <option value="">{{:: ts('- window date field, or ID -') }}</option>
+      </select>
+      <p class="help-block">{{:: ts('FIRST takes the value from the record with the lowest order value; LAST from the highest. Order by an amount to get, e.g., the date of the largest gift.') }}</p>
+    </div>
+  </div>
+
+  <div class="form-group" ng-if="$ctrl.definition.child">
+    <label class="col-sm-3 control-label">{{:: ts('Only records where') }}</label>
+    <div class="col-sm-9">
+      <div ng-if="!$ctrl.advanced">
+        <div class="df-filter-row form-inline" ng-repeat="row in $ctrl.rows">
+          <input class="form-control" list="df-child-fields-{{ $id }}" ng-model="row.field" ng-change="$ctrl.syncRows()"
+            placeholder="{{:: ts('field, e.g. contribution_status_id:name') }}" aria-label="{{:: ts('Field') }}">
+          <select class="form-control" ng-model="row.op" ng-change="$ctrl.syncRows()" ng-options="op for op in $ctrl.meta.operators" aria-label="{{:: ts('Operator') }}"></select>
+          <span ng-if="$ctrl.needsValue(row)">
+            <select class="form-control" ng-if="$ctrl.rowOptions(row) && !$ctrl.isMulti(row)" ng-model="row.value" ng-change="$ctrl.syncRows()"
+              ng-options="o.id as o.label for o in $ctrl.rowOptions(row)" aria-label="{{:: ts('Value') }}"></select>
+            <select class="form-control" ng-if="$ctrl.rowOptions(row) && $ctrl.isMulti(row)" multiple ng-model="row.value" ng-change="$ctrl.syncRows()"
+              ng-options="o.id as o.label for o in $ctrl.rowOptions(row)" aria-label="{{:: ts('Values') }}"></select>
+            <input class="form-control" ng-if="!$ctrl.rowOptions(row)" ng-model="row.value" ng-change="$ctrl.syncRows()"
+              placeholder="{{ $ctrl.isMulti(row) ? ts('comma-separated values') : ts('value') }}" aria-label="{{:: ts('Value') }}">
+          </span>
+          <button type="button" class="btn btn-xs btn-danger-outline" ng-click="$ctrl.removeRow($index)" title="{{:: ts('Remove') }}">
+            <i class="crm-i fa-times" aria-hidden="true"></i>
+          </button>
+        </div>
+        <button type="button" class="btn btn-xs btn-secondary" ng-click="$ctrl.addRow()">
+          <i class="crm-i fa-plus" aria-hidden="true"></i> {{:: ts('Add condition') }}
+        </button>
+      </div>
+      <div ng-if="$ctrl.advanced">
+        <textarea class="form-control df-code" rows="5" ng-model="$ctrl.filtersJson" ng-change="$ctrl.syncJson()" spellcheck="false" aria-label="{{:: ts('Filters (JSON)') }}"></textarea>
+        <p class="text-danger" ng-if="$ctrl.jsonError">{{ $ctrl.jsonError }}</p>
+      </div>
+      <p class="help-block">
+        {{:: ts('Conditions use APIv4 where-clause syntax and are all required (AND). Add :name to match option names, e.g. contribution_status_id:name = Completed.') }}
+        <a href ng-click="$ctrl.toggleAdvanced()">{{ $ctrl.advanced ? ts('Use simple editor') : ts('Edit as JSON (AND/OR groups)') }}</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="form-group" ng-if="$ctrl.definition.child">
+    <label class="col-sm-3 control-label" for="df-period-{{ $id }}">{{:: ts('Date window') }}</label>
+    <div class="col-sm-4">
+      <select id="df-period-{{ $id }}" class="form-control" ng-model="$ctrl.definition.window.period"
+        ng-options="p.id as p.label for p in $ctrl.meta.periods"></select>
+    </div>
+    <div class="col-sm-5" ng-if="$ctrl.definition.window.period !== 'all_time'">
+      <select class="form-control" ng-model="$ctrl.definition.window.field" aria-label="{{:: ts('Date field') }}"
+        ng-options="f.name as (f.label || f.name) for f in $ctrl.dateFields()">
+        <option value="">{{:: ts('- date field -') }}</option>
+      </select>
+    </div>
+  </div>
+  <div class="form-group" ng-if="$ctrl.definition.child && $ctrl.definition.window.period === 'custom'">
+    <label class="col-sm-3 control-label">{{:: ts('From / to') }}</label>
+    <div class="col-sm-9 form-inline">
+      <input class="form-control" crm-ui-datepicker="{time: false}" ng-model="$ctrl.definition.window.from" aria-label="{{:: ts('From') }}">
+      <input class="form-control" crm-ui-datepicker="{time: false}" ng-model="$ctrl.definition.window.to" aria-label="{{:: ts('To') }}">
+    </div>
+  </div>
+</div>

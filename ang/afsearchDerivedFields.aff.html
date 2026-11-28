@@ -1,0 +1,10 @@
+<div af-fieldset="">
+  <div class="af-container af-layout-inline">
+    <af-field name="label" defn="{label: 'Label', input_attrs: {placeholder: 'Search'}}" />
+    <af-field name="entity" defn="{input_attrs: {multiple: true}}" />
+    <af-field name="type" defn="{input_attrs: {multiple: true}}" />
+    <af-field name="storage" defn="{input_attrs: {multiple: true}}" />
+    <af-field name="is_active" defn="{input_type: 'Select', label: 'Enabled'}" />
+  </div>
+  <crm-search-display-table search-name="DerivedFields_List" display-name="DerivedFields_List_Table"></crm-search-display-table>
+</div>

@@ -1,0 +1,44 @@
+<?php
+use CRM_Derivedfields_ExtensionUtil as E;
+
+/**
+ * Install, uninstall and upgrade steps.
+ *
+ * Tables are created from schema/*.entityType.php by the automatic upgrader.
+ */
+class CRM_Derivedfields_Upgrader extends \CRM_Extension_Upgrader_Base {
+
+  /**
+   * Remove the custom groups holding stored values, and the queue.
+   *
+   * Adopted custom fields (outside the owned groups) are made editable again.
+   */
+  public function uninstall(): void {
+    if (CRM_Core_DAO::checkTableExists('civicrm_derived_field')) {
+      $adopted = CRM_Core_DAO::executeQuery("
+        SELECT df.custom_field_id FROM civicrm_derived_field df
+        INNER JOIN civicrm_custom_field cf ON cf.id = df.custom_field_id
+        INNER JOIN civicrm_custom_group cg ON cg.id = cf.custom_group_id
+        WHERE df.storage = 'stored' AND cg.name NOT LIKE 'DerivedFields\\_%'")->fetchMap('custom_field_id', 'custom_field_id');
+      foreach ($adopted as $cfId) {
+        \Civi\Api4\CustomField::update(FALSE)->addWhere('id', '=', $cfId)->addValue('is_view', FALSE)->execute();
+      }
+    }
+    \Civi\DerivedFields\CustomFieldManager::removeAll();
+    // deleteQueue() clears the items; the queue record itself goes too.
+    \Civi::queue(\Civi\DerivedFields\Util::QUEUE_NAME, ['type' => 'Sql'])->deleteQueue();
+    \Civi\Api4\Queue::delete(FALSE)->addWhere('name', '=', \Civi\DerivedFields\Util::QUEUE_NAME)->execute();
+  }
+
+  /**
+   * Re-register virtual fields after enabling.
+   */
+  public function enable(): void {
+    \Civi::cache('metadata')->clear();
+  }
+
+  public function disable(): void {
+    \Civi::cache('metadata')->clear();
+  }
+
+}

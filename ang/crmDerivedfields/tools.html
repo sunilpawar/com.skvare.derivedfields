@@ -1,0 +1,76 @@
+<div class="crm-container df-tools">
+  <p><a ng-href="{{:: $ctrl.meta.listUrl }}" class="btn btn-xs btn-default"><i class="crm-i fa-chevron-left" aria-hidden="true"></i> {{:: ts('All derived fields') }}</a></p>
+
+  <fieldset class="df-tools-section">
+    <legend>{{:: ts('Export') }}</legend>
+    <p class="help-block">{{:: ts('Definitions are exported with their machine name as the key; site-specific IDs are left out, so the file can be imported on another site.') }}</p>
+    <table class="table table-condensed" ng-if="$ctrl.fields.length">
+      <thead>
+        <tr>
+          <th><input type="checkbox" ng-click="$ctrl.selectAll($event.target.checked)" checked aria-label="{{:: ts('Select all') }}"></th>
+          <th>{{:: ts('Label') }}</th><th>{{:: ts('Machine name') }}</th><th>{{:: ts('Entity') }}</th><th>{{:: ts('Type') }}</th><th>{{:: ts('Storage') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr ng-repeat="f in $ctrl.fields" ng-class="{disabled: !f.is_active}">
+          <td><input type="checkbox" ng-model="$ctrl.selected[f.id]" aria-label="{{ f.label }}"></td>
+          <td>{{ f.label }}</td><td><code>{{ f.name }}</code></td><td>{{ f['entity:label'] }}</td><td>{{ f['type:label'] }}</td><td>{{ f['storage:label'] }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p ng-if="!$ctrl.fields.length" class="text-muted">{{:: ts('No derived fields yet.') }}</p>
+    <button type="button" class="btn btn-default" ng-click="$ctrl.doExport()" ng-disabled="!$ctrl.selectedIds().length"><i class="crm-i fa-download" aria-hidden="true"></i> {{:: ts('Export selected') }}</button>
+    <div ng-if="$ctrl.exportJson">
+      <textarea class="form-control df-code" rows="10" readonly ng-model="$ctrl.exportJson" aria-label="{{:: ts('Exported JSON') }}"></textarea>
+      <button type="button" class="btn btn-default" ng-click="$ctrl.download()"><i class="crm-i fa-file-code-o" aria-hidden="true"></i> {{:: ts('Download .json') }}</button>
+    </div>
+  </fieldset>
+
+  <fieldset class="df-tools-section">
+    <legend>{{:: ts('Import') }}</legend>
+    <p class="help-block">{{:: ts('Paste exported JSON or choose a file. Fields are matched by entity and machine name. Check first to see what would happen.') }}</p>
+    <input type="file" accept=".json,application/json" df-on-file="$ctrl.readFile(input)" aria-label="{{:: ts('Import file') }}">
+    <textarea class="form-control df-code" rows="8" ng-model="$ctrl.importJson" placeholder='{"fields": [...]}' aria-label="{{:: ts('JSON to import') }}"></textarea>
+    <label class="checkbox-inline"><input type="checkbox" ng-model="$ctrl.importUpdate"> {{:: ts('Update fields that already exist') }}</label>
+    <div class="df-actions">
+      <button type="button" class="btn btn-default" ng-click="$ctrl.doImport(true)" ng-disabled="!$ctrl.importJson"><i class="crm-i fa-check-square-o" aria-hidden="true"></i> {{:: ts('Check') }}</button>
+      <button type="button" class="btn btn-primary" ng-click="$ctrl.doImport(false)" ng-disabled="!$ctrl.importJson"><i class="crm-i fa-upload" aria-hidden="true"></i> {{:: ts('Import') }}</button>
+    </div>
+    <div class="alert alert-danger" ng-if="$ctrl.importResult.error" role="alert">{{ $ctrl.importResult.error }}</div>
+    <table class="table table-condensed df-results" ng-if="$ctrl.importResult.rows">
+      <thead><tr><th>{{:: ts('Entity') }}</th><th>{{:: ts('Machine name') }}</th><th>{{:: ts('Result') }}</th><th>{{:: ts('Message') }}</th></tr></thead>
+      <tbody><tr ng-repeat="r in $ctrl.importResult.rows"><td>{{ r.entity }}</td><td><code>{{ r.name }}</code></td><td ng-class="$ctrl.actionClass(r.action)">{{ r.action }}</td><td>{{ r.message }}</td></tr></tbody>
+    </table>
+  </fieldset>
+
+  <fieldset class="df-tools-section" ng-if="$ctrl.meta.packs.length">
+    <legend>{{:: ts('Starter packs') }}</legend>
+    <div class="df-pack" ng-repeat="pack in $ctrl.meta.packs">
+      <h4>{{ pack.label }} <small>{{ ts('%1 fields', {1: pack.count}) }}</small></h4>
+      <p>{{ pack.description }}</p>
+      <button type="button" class="btn btn-default" ng-click="$ctrl.importPack(pack, true)"><i class="crm-i fa-check-square-o" aria-hidden="true"></i> {{:: ts('Check') }}</button>
+      <button type="button" class="btn btn-primary" ng-click="$ctrl.importPack(pack, false)"><i class="crm-i fa-upload" aria-hidden="true"></i> {{:: ts('Install') }}</button>
+      <p class="help-block">{{:: ts('Existing fields with the same machine name are left unchanged.') }}</p>
+    </div>
+    <div class="alert alert-danger" ng-if="$ctrl.packResult.error" role="alert">{{ $ctrl.packResult.error }}</div>
+    <table class="table table-condensed df-results" ng-if="$ctrl.packResult.rows">
+      <thead><tr><th>{{:: ts('Machine name') }}</th><th>{{:: ts('Result') }}</th><th>{{:: ts('Message') }}</th></tr></thead>
+      <tbody><tr ng-repeat="r in $ctrl.packResult.rows"><td><code>{{ r.name }}</code></td><td ng-class="$ctrl.actionClass(r.action)">{{ r.action }}</td><td>{{ r.message }}</td></tr></tbody>
+    </table>
+  </fieldset>
+
+  <fieldset class="df-tools-section" ng-if="$ctrl.meta.canAdminister">
+    <legend>{{:: ts('Recompute') }}</legend>
+    <p>
+      {{:: ts('Queued recomputes:') }} <strong>{{ $ctrl.queueCount === null ? '-' : $ctrl.queueCount }}</strong>.
+      {{:: ts('The scheduled job "Derived Fields: recompute stored values" processes the queue on every cron run.') }}
+    </p>
+    <button type="button" class="btn btn-default" ng-click="$ctrl.runCron()"><i class="crm-i fa-clock-o" aria-hidden="true"></i> {{:: ts('Run scheduled job now') }}</button>
+    <button type="button" class="btn btn-default" ng-click="$ctrl.recomputeAll()"><i class="crm-i fa-refresh" aria-hidden="true"></i> {{:: ts('Recompute all stored fields') }}</button>
+    <pre class="df-code" ng-if="$ctrl.cronResult">{{ $ctrl.cronResult | json }}</pre>
+    <table class="table table-condensed df-results" ng-if="$ctrl.recomputeResult">
+      <thead><tr><th>{{:: ts('Field') }}</th><th>{{:: ts('Status') }}</th><th>{{:: ts('Rows changed') }}</th></tr></thead>
+      <tbody><tr ng-repeat="r in $ctrl.recomputeResult"><td>{{ r.name }}</td><td>{{ r.status }} {{ r.error }}</td><td>{{ r.rows_affected }}</td></tr></tbody>
+    </table>
+  </fieldset>
+</div>

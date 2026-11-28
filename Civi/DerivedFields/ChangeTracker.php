@@ -1,0 +1,399 @@
+<?php
+
+namespace Civi\DerivedFields;
+
+/**
+ * Turns record changes into recompute work for stored fields.
+ *
+ * Hooks feed it changed record IDs; it buffers and de-duplicates them for the
+ * whole request (an import touching one contact 40 times queues it once),
+ * then at the end of the request either recomputes inline (small batches) or
+ * hands the work to the recompute queue.
+ *
+ * Set \Civi::$statics['derivedfields.defer'] = TRUE (or the
+ * derivedfields_defer setting) to skip on-change work entirely and rely on
+ * the scheduled job.
+ */
+class ChangeTracker {
+
+  /**
+   * More affected records than this for one change: recompute the whole
+   * field instead of listing IDs.
+   */
+  const FULL_THRESHOLD = 50000;
+
+  /**
+   * @var array
+   *   entity => [id => TRUE]
+   */
+  private static $changed = [];
+
+  /**
+   * Parent IDs captured before a child record was edited or deleted.
+   *
+   * @var array
+   *   field ID => [parent id => TRUE]
+   */
+  private static $parents = [];
+
+  /**
+   * @var bool
+   */
+  private static $flushRegistered = FALSE;
+
+  /**
+   * Re-entrancy guard: recomputes must not feed back into the tracker.
+   *
+   * @var bool
+   */
+  private static $flushing = FALSE;
+
+  public static function isDeferred(): bool {
+    return !empty(\Civi::$statics['derivedfields.defer']) || (bool) \Civi::settings()->get('derivedfields_defer');
+  }
+
+  /**
+   * Turn deferral on or off for the rest of this request.
+   */
+  public static function defer(bool $defer = TRUE): void {
+    \Civi::$statics['derivedfields.defer'] = $defer;
+  }
+
+  /**
+   * Dependency rows grouped by source entity (cached per request).
+   */
+  public static function dependencyMap(): array {
+    $map = &\Civi::$statics[__CLASS__]['deps'];
+    if ($map === NULL) {
+      $map = [];
+      if (!\CRM_Core_DAO::checkTableExists('civicrm_derived_field_dependency')) {
+        return $map;
+      }
+      $dao = \CRM_Core_DAO::executeQuery('
+        SELECT d.derived_field_id, d.source_entity, d.source_field, d.via_path
+        FROM civicrm_derived_field_dependency d
+        INNER JOIN civicrm_derived_field f ON f.id = d.derived_field_id AND f.is_active = 1');
+      while ($dao->fetch()) {
+        $map[$dao->source_entity][] = [
+          'field_id' => (int) $dao->derived_field_id,
+          'source_field' => $dao->source_field,
+          'via' => (string) $dao->via_path,
+        ];
+      }
+    }
+    return $map;
+  }
+
+  /**
+   * Whether any active field depends on an entity.
+   */
+  public static function isTracked(string $entity): bool {
+    return !empty(self::dependencyMap()[$entity]);
+  }
+
+  // ----------------------------------------------------------------- Hooks
+
+  /**
+   * hook_civicrm_pre: remember the parent of a rollup child that is about to
+   * be edited (it may move to another parent) or deleted (afterwards we can
+   * no longer look it up).
+   */
+  public static function onPre(string $op, ?string $objectName, $id): void {
+    if (self::$flushing || !$id || !in_array($op, ['edit', 'delete'], TRUE) || self::isDeferred()) {
+      return;
+    }
+    $entity = Util::normalizeEntity($objectName);
+    if (!$entity || !self::isTracked($entity)) {
+      return;
+    }
+    foreach (self::dependencyMap()[$entity] as $dep) {
+      $def = Registry::get($dep['field_id']);
+      if (!$def || $def['type'] !== 'rollup' || $dep['via'] !== '' || empty($def['compiled']['definition'])) {
+        continue;
+      }
+      $rollup = $def['compiled']['definition'];
+      if ($rollup['child'] !== $entity) {
+        continue;
+      }
+      foreach (self::linkValues($rollup['child'], $rollup['link'], [(int) $id]) as $parentId) {
+        self::$parents[$def['id']][$parentId] = TRUE;
+      }
+      self::registerFlush();
+    }
+  }
+
+  /**
+   * hook_civicrm_postCommit.
+   */
+  public static function onPostCommit(string $op, ?string $objectName, $id): void {
+    if (self::$flushing || !$id || self::isDeferred()) {
+      return;
+    }
+    $entity = Util::normalizeEntity($objectName);
+    if (!$entity) {
+      return;
+    }
+    if ($op === 'merge' && $entity === 'Contact') {
+      // Belongings moved by SQL: recompute everything on the survivor.
+      self::recomputeAllFor('Contact', [(int) $id]);
+      return;
+    }
+    if (in_array($op, ['create', 'edit', 'delete', 'restore', 'update'], TRUE)) {
+      self::changed($entity, [(int) $id]);
+    }
+  }
+
+  /**
+   * hook_civicrm_custom: custom values changed on a record.
+   */
+  public static function onCustom(string $op, int $groupId, int $entityId): void {
+    if (self::$flushing || !$entityId || self::isDeferred()) {
+      return;
+    }
+    $groups = &\Civi::$statics[__CLASS__]['groups'];
+    if (!isset($groups[$groupId])) {
+      $group = \CRM_Core_DAO::executeQuery('SELECT name, extends FROM civicrm_custom_group WHERE id = %1', [1 => [$groupId, 'Integer']]);
+      $groups[$groupId] = $group->fetch() ? ['name' => $group->name, 'extends' => $group->extends] : NULL;
+    }
+    $group = $groups[$groupId];
+    if (!$group || Util::isOwnedGroupName($group['name'])) {
+      return;
+    }
+    $extends = $group['extends'];
+    $entity = (in_array($extends, Util::CONTACT_TYPES, TRUE) || $extends === 'Contact') ? 'Contact' : $extends;
+    self::changed($entity, [$entityId]);
+  }
+
+  /**
+   * Record that records of an entity changed.
+   */
+  public static function changed(string $entity, array $ids): void {
+    if (!self::isTracked($entity)) {
+      return;
+    }
+    foreach ($ids as $id) {
+      self::$changed[$entity][(int) $id] = TRUE;
+    }
+    self::registerFlush();
+    // Long-running processes (imports): don't let the buffer grow forever.
+    if (count(self::$changed[$entity]) >= 5000) {
+      self::flush(TRUE);
+    }
+  }
+
+  /**
+   * Recompute every stored field of an entity for some records.
+   */
+  public static function recomputeAllFor(string $entity, array $ids): void {
+    foreach (Registry::forEntity($entity) as $def) {
+      foreach ($ids as $id) {
+        self::$parents[$def['id']][(int) $id] = TRUE;
+      }
+    }
+    self::changed($entity, $ids);
+    self::registerFlush();
+  }
+
+  private static function registerFlush(): void {
+    if (!self::$flushRegistered) {
+      self::$flushRegistered = TRUE;
+      register_shutdown_function([self::class, 'flushAtShutdown']);
+    }
+  }
+
+  public static function flushAtShutdown(): void {
+    try {
+      self::flush();
+    }
+    catch (\Throwable $e) {
+      \Civi::log('derivedfields')->error('Derived fields: on-change recompute failed: {message}', ['message' => $e->getMessage()]);
+    }
+  }
+
+  /**
+   * Process buffered changes now.
+   *
+   * @param bool $forceQueue
+   *   Queue the work instead of recomputing inline.
+   *
+   * @return array
+   *   field ID => int[] IDs (or NULL for all) that were processed or queued
+   */
+  public static function flush(bool $forceQueue = FALSE): array {
+    if (self::$flushing || (!self::$changed && !self::$parents)) {
+      return [];
+    }
+    $changed = self::$changed;
+    $parents = self::$parents;
+    self::$changed = self::$parents = [];
+
+    self::$flushing = TRUE;
+    try {
+      $work = self::resolve($changed, $parents);
+      if (!$work) {
+        return [];
+      }
+      $total = 0;
+      foreach ($work as $ids) {
+        $total += ($ids === NULL) ? PHP_INT_MAX / 2 : count($ids);
+      }
+      $inlineLimit = (int) (\Civi::settings()->get('derivedfields_inline_limit') ?? 200);
+      if ($forceQueue || $total > $inlineLimit) {
+        RecomputeQueue::enqueue($work, 'change');
+      }
+      else {
+        Recomputer::run($work, 'change');
+      }
+      return $work;
+    }
+    finally {
+      self::$flushing = FALSE;
+    }
+  }
+
+  /**
+   * Discard buffered changes (used by tests and dry runs).
+   */
+  public static function reset(): void {
+    self::$changed = self::$parents = [];
+  }
+
+  /**
+   * Work implied by changed records.
+   *
+   * @return array
+   *   field ID => int[] record IDs or NULL (all records)
+   */
+  public static function resolve(array $changed, array $parents): array {
+    $work = [];
+    $add = function (int $fieldId, ?array $ids) use (&$work) {
+      if (array_key_exists($fieldId, $work) && $work[$fieldId] === NULL) {
+        return;
+      }
+      if ($ids === NULL) {
+        $work[$fieldId] = NULL;
+        return;
+      }
+      if ($ids) {
+        $work[$fieldId] = array_values(array_unique(array_merge($work[$fieldId] ?? [], $ids)));
+      }
+    };
+    $map = self::dependencyMap();
+    foreach ($changed as $entity => $idSet) {
+      $ids = array_keys($idSet);
+      $seen = [];
+      foreach ($map[$entity] ?? [] as $dep) {
+        $key = $dep['field_id'] . '|' . $dep['via'];
+        if (isset($seen[$key])) {
+          continue;
+        }
+        $seen[$key] = TRUE;
+        $def = Registry::get($dep['field_id']);
+        if (!$def || !$def['is_active']) {
+          continue;
+        }
+        $add($def['id'], self::affected($def, $dep['via'], $ids));
+      }
+    }
+    foreach ($parents as $fieldId => $idSet) {
+      $add((int) $fieldId, array_keys($idSet));
+    }
+    return $work;
+  }
+
+  /**
+   * Records of a field affected by changes to source records reached via
+   * a path.
+   *
+   * @return int[]|null
+   *   NULL when too many to list (recompute everything).
+   */
+  public static function affected(array $def, string $via, array $sourceIds): ?array {
+    if ($def['type'] === 'rollup') {
+      $rollup = $def['compiled']['definition'] ?? NULL;
+      if (!$rollup) {
+        return [];
+      }
+      $childIds = ($via === '') ? $sourceIds : self::lookup($rollup['child'], $via, $sourceIds);
+      if ($childIds === NULL) {
+        return NULL;
+      }
+      return self::linkValues($rollup['child'], $rollup['link'], $childIds);
+    }
+    if ($def['type'] === 'sql') {
+      // Raw SQL fields have no known dependencies; the scheduled job owns them.
+      return [];
+    }
+    return ($via === '') ? $sourceIds : self::lookup($def['entity'], $via, $sourceIds);
+  }
+
+  /**
+   * Records of $dependentId affected when derived field $source changed for
+   * $ids.
+   */
+  public static function affectedByDerived(array $source, int $dependentId, array $ids): ?array {
+    $dependent = Registry::get($dependentId);
+    if (!$dependent) {
+      return [];
+    }
+    $out = [];
+    foreach (self::dependencyMap()[$source['entity']] ?? [] as $dep) {
+      if ($dep['field_id'] !== $dependentId || $dep['source_field'] !== $source['api_name']) {
+        continue;
+      }
+      $affected = self::affected($dependent, $dep['via'], $ids);
+      if ($affected === NULL) {
+        return NULL;
+      }
+      $out = array_merge($out, $affected);
+    }
+    return array_values(array_unique($out));
+  }
+
+  /**
+   * IDs of $entity records whose $via path points at one of $ids.
+   *
+   * @return int[]|null
+   */
+  public static function lookup(string $entity, string $via, array $ids): ?array {
+    $out = [];
+    foreach (array_chunk($ids, 1000) as $chunk) {
+      $rows = civicrm_api4($entity, 'get', [
+        'checkPermissions' => FALSE,
+        'select' => ['id'],
+        'where' => [[$via, 'IN', $chunk]],
+        'limit' => self::FULL_THRESHOLD + 1,
+      ]);
+      foreach ($rows as $row) {
+        $out[(int) $row['id']] = TRUE;
+      }
+      if (count($out) > self::FULL_THRESHOLD) {
+        return NULL;
+      }
+    }
+    return array_keys($out);
+  }
+
+  /**
+   * Values of a child's link field (the parent IDs).
+   *
+   * @return int[]
+   */
+  public static function linkValues(string $child, string $link, array $childIds): array {
+    $out = [];
+    foreach (array_chunk($childIds, 1000) as $chunk) {
+      $rows = civicrm_api4($child, 'get', [
+        'checkPermissions' => FALSE,
+        'select' => [$link],
+        'where' => [['id', 'IN', $chunk]],
+      ]);
+      foreach ($rows as $row) {
+        if (!empty($row[$link])) {
+          $out[(int) $row[$link]] = TRUE;
+        }
+      }
+    }
+    return array_keys($out);
+  }
+
+}

@@ -1,0 +1,208 @@
+<div class="crm-container df-editor" ng-if="!$ctrl.loading">
+  <div class="df-editor-header">
+    <a ng-href="{{:: $ctrl.meta.listUrl }}" class="btn btn-xs btn-default"><i class="crm-i fa-chevron-left" aria-hidden="true"></i> {{:: ts('All derived fields') }}</a>
+    <span class="label label-default" ng-if="!$ctrl.isNew() && !$ctrl.field.is_active">{{:: ts('Disabled') }}</span>
+    <span class="label label-warning" ng-if="$ctrl.field.needs_recompute">{{:: ts('Needs recompute') }}</span>
+  </div>
+
+  <form name="dfForm" class="form-horizontal" ng-submit="$ctrl.save(false)" novalidate>
+    <fieldset>
+      <legend>{{ $ctrl.isNew() ? ts('New Derived Field') : ts('Edit %1', {1: $ctrl.original.label}) }}</legend>
+
+      <div class="form-group">
+        <label class="col-sm-3 control-label" for="df-label">{{:: ts('Label') }} <span class="crm-marker">*</span></label>
+        <div class="col-sm-9">
+          <input id="df-label" class="form-control" ng-model="$ctrl.field.label" ng-change="$ctrl.onLabelChange()" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="col-sm-3 control-label" for="df-name">{{:: ts('Machine name') }} <span class="crm-marker">*</span></label>
+        <div class="col-sm-9">
+          <input id="df-name" class="form-control" ng-model="$ctrl.field.name" ng-change="$ctrl.onNameChange()" ng-disabled="!$ctrl.isNew()" pattern="[a-z][a-z0-9_]*" required>
+          <p class="help-block">{{:: ts('Used in formulas ({name}), APIv4 and SearchKit, and as the import/export key. Cannot change after saving.') }}</p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="col-sm-3 control-label" for="df-entity">{{:: ts('Belongs to') }}</label>
+        <div class="col-sm-4">
+          <select id="df-entity" class="form-control" ng-model="$ctrl.field.entity" ng-disabled="!$ctrl.isNew()"
+            ng-options="e.id as e.label for e in $ctrl.meta.entities"></select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="col-sm-3 control-label">{{:: ts('Type') }}</label>
+        <div class="col-sm-9">
+          <label class="radio-inline" ng-repeat="t in $ctrl.typeOptions()">
+            <input type="radio" ng-model="$ctrl.field.type" ng-value="t.id"> {{ t.label }}
+          </label>
+          <p class="help-block" ng-switch="$ctrl.field.type">
+            <span ng-switch-when="formula">{{:: ts('Computed from fields on this record and its parents, e.g. net amount, or the donor\'s city on a contribution.') }}</span>
+            <span ng-switch-when="rollup">{{:: ts('Aggregates child records onto this record, e.g. total completed contributions this fiscal year.') }}</span>
+            <span ng-switch-when="sql" class="text-danger">{{:: ts('Raw SQL is not validated. Use [id] for the ID of the record being computed.') }}</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="col-sm-3 control-label">{{:: ts('Storage') }}</label>
+        <div class="col-sm-9">
+          <label class="radio-inline" ng-repeat="s in $ctrl.meta.storages">
+            <input type="radio" ng-model="$ctrl.field.storage" ng-value="s.id"> {{ s.label }}
+          </label>
+          <p class="help-block" ng-if="$ctrl.field.storage === 'virtual'">
+            {{:: ts('Always fresh. Visible in SearchKit, SearchKit smart groups and APIv4; not in legacy reports, Advanced Search or some tokens.') }}
+            <span ng-if="$ctrl.field.type === 'rollup'" class="text-warning">{{:: ts('Virtual rollups run a subquery for every row and can be slow on large tables.') }}</span>
+          </p>
+          <p class="help-block" ng-if="$ctrl.field.storage === 'stored'">
+            {{:: ts('Written to a read-only custom field, so every part of CiviCRM can use it. Recomputed when source records change and on schedule.') }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Formula -->
+      <div class="form-group" ng-if="$ctrl.field.type !== 'rollup'">
+        <label class="col-sm-3 control-label">{{ $ctrl.field.type === 'sql' ? ts('SQL expression') : ts('Formula') }}</label>
+        <div class="col-sm-9">
+          <crm-derivedfields-formula ng-if="$ctrl.field.type === 'formula'" formula="$ctrl.field.expression" entity="$ctrl.field.entity"
+            errors="$ctrl.formulaErrors()" placeholder="{{:: ts('e.g. {total_amount} - BLANKVALUE({fee_amount}, 0)') }}"></crm-derivedfields-formula>
+          <textarea ng-if="$ctrl.field.type === 'sql'" class="form-control df-code" rows="6" ng-model="$ctrl.field.expression" spellcheck="false"></textarea>
+        </div>
+      </div>
+
+      <!-- Rollup -->
+      <div ng-if="$ctrl.field.type === 'rollup'">
+        <crm-derivedfields-rollup definition="$ctrl.field.rollup_definition" entity="$ctrl.field.entity"></crm-derivedfields-rollup>
+        <div class="form-group" ng-if="$ctrl.formulaErrors().length">
+          <div class="col-sm-9 col-sm-offset-3">
+            <div class="alert alert-danger" ng-repeat="e in $ctrl.formulaErrors()" role="alert"><i class="crm-i fa-exclamation-triangle" aria-hidden="true"></i> {{ e.message }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group" ng-if="$ctrl.validation.valid">
+        <div class="col-sm-9 col-sm-offset-3">
+          <div class="df-valid">
+            <i class="crm-i fa-check-circle text-success" aria-hidden="true"></i>
+            {{ ts('Valid. Produces %1.', {1: $ctrl.inferredLabel()}) }}
+            <span ng-if="$ctrl.validation.time_relative" class="badge" title="{{:: ts('Uses the current date; stored values are refreshed on schedule.') }}">{{:: ts('time-relative') }}</span>
+            <a href ng-click="$ctrl.showSql = !$ctrl.showSql">{{ $ctrl.showSql ? ts('Hide SQL') : ts('Show compiled SQL') }}</a>
+          </div>
+          <pre class="df-code df-sql" ng-if="$ctrl.showSql">{{ $ctrl.validation.sql }}</pre>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="col-sm-3 control-label" for="df-return">{{:: ts('Returns') }}</label>
+        <div class="col-sm-4">
+          <select id="df-return" class="form-control" ng-model="$ctrl.field.return_type"
+            ng-options="r.id as r.label for r in $ctrl.meta.returnTypes">
+            <option value="">{{:: ts('Automatic') }}{{ $ctrl.inferredLabel() ? ' (' + $ctrl.inferredLabel() + ')' : '' }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="col-sm-3 control-label" for="df-blank">{{:: ts('Blank values') }}</label>
+        <div class="col-sm-6">
+          <select id="df-blank" class="form-control" ng-model="$ctrl.field.blank_mode" ng-options="b.id as b.label for b in $ctrl.meta.blankModes"></select>
+        </div>
+      </div>
+
+      <div class="form-group" ng-if="$ctrl.field.storage === 'stored'">
+        <label class="col-sm-3 control-label" for="df-adopt">{{:: ts('Custom field') }}</label>
+        <div class="col-sm-9">
+          <p class="form-control-static" ng-if="$ctrl.field.custom_field_id && !$ctrl.field.adopt_custom_field_id">
+            {{ $ctrl.field['custom_field_id.custom_group_id.title'] }}: <strong>{{ $ctrl.field['custom_field_id.label'] }}</strong>
+          </p>
+          <select id="df-adopt" class="form-control" ng-if="!$ctrl.field.custom_field_id || $ctrl.field.adopt_custom_field_id" ng-model="$ctrl.field.adopt_custom_field_id"
+            ng-options="cf.id as cf['custom_group_id.title'] + ': ' + cf.label + ' (' + cf.data_type + ')' for cf in $ctrl.adoptable">
+            <option value="">{{:: ts('Create a new read-only custom field') }}</option>
+          </select>
+          <p class="help-block" ng-if="!$ctrl.field.custom_field_id || $ctrl.field.adopt_custom_field_id">
+            {{:: ts('Or adopt an existing custom field (e.g. one filled by another extension) so smart groups and reports that use it keep working. It becomes read-only.') }}
+          </p>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="col-sm-3 control-label" for="df-description">{{:: ts('Description') }}</label>
+        <div class="col-sm-9">
+          <textarea id="df-description" class="form-control" rows="2" ng-model="$ctrl.field.description"></textarea>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="col-sm-9 col-sm-offset-3">
+          <label class="checkbox-inline"><input type="checkbox" ng-model="$ctrl.field.is_active"> {{:: ts('Enabled') }}</label>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="df-actions">
+      <button type="submit" class="btn btn-primary" ng-disabled="$ctrl.saving || !$ctrl.field.label || !$ctrl.field.name">
+        <i class="crm-i fa-check" aria-hidden="true"></i> {{:: ts('Save') }}
+      </button>
+      <button type="button" class="btn btn-primary" ng-if="$ctrl.field.storage === 'stored' && $ctrl.meta.canAdminister" ng-disabled="$ctrl.saving || !$ctrl.field.label" ng-click="$ctrl.save(true)">
+        <i class="crm-i fa-refresh" aria-hidden="true"></i> {{:: ts('Save and Recompute') }}
+      </button>
+      <button type="button" class="btn btn-default" ng-click="$ctrl.cancel()">{{:: ts('Cancel') }}</button>
+      <button type="button" class="btn btn-danger pull-right" ng-if="!$ctrl.isNew()" ng-click="$ctrl.remove()">
+        <i class="crm-i fa-trash" aria-hidden="true"></i> {{:: ts('Delete') }}
+      </button>
+    </div>
+  </form>
+
+  <!-- Test against record -->
+  <fieldset class="df-tools-section">
+    <legend>{{:: ts('Test against records') }}</legend>
+    <div class="form-inline">
+      <label for="df-test-ids">{{ ts('%1 ID(s)', {1: $ctrl.field.entity}) }}</label>
+      <input id="df-test-ids" class="form-control" ng-model="$ctrl.testIds" placeholder="{{:: ts('e.g. 12, 345') }}" ng-keyup="$event.key === 'Enter' && $ctrl.runTest()">
+      <button type="button" class="btn btn-default" ng-click="$ctrl.runTest()" ng-disabled="!$ctrl.testIds"><i class="crm-i fa-play" aria-hidden="true"></i> {{:: ts('Test') }}</button>
+      <button type="button" class="btn btn-default" ng-click="$ctrl.runExplain()"><i class="crm-i fa-tachometer" aria-hidden="true"></i> {{:: ts('Check performance (EXPLAIN)') }}</button>
+    </div>
+    <div class="alert alert-danger" ng-if="$ctrl.testError" role="alert">{{ $ctrl.testError }}</div>
+    <table class="table table-striped df-results" ng-if="$ctrl.testResult">
+      <thead><tr><th>{{:: ts('ID') }}</th><th>{{:: ts('Value') }}</th><th ng-if="$ctrl.testResult[0].stored_value !== undefined">{{:: ts('Stored value') }}</th></tr></thead>
+      <tbody>
+        <tr ng-repeat="row in $ctrl.testResult">
+          <td>{{ row.id }}</td>
+          <td><span ng-if="row.found">{{ $ctrl.formatValue(row.value) }}</span><em ng-if="!row.found" class="text-muted">{{:: ts('record not found or not visible') }}</em></td>
+          <td ng-if="row.stored_value !== undefined" ng-class="{'bg-warning': row.found && (row.stored_value + '') !== (row.value + '')}">{{ $ctrl.formatValue(row.stored_value) }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <details ng-if="$ctrl.testResult"><summary>{{:: ts('SQL') }}</summary><pre class="df-code df-sql">{{ $ctrl.testResult[0].sql }}</pre></details>
+
+    <div class="alert alert-danger" ng-if="$ctrl.explainError" role="alert">{{ $ctrl.explainError }}</div>
+    <div ng-if="$ctrl.explainResult">
+      <div class="alert alert-warning" ng-repeat="w in $ctrl.explainResult.warnings" role="alert"><i class="crm-i fa-exclamation-triangle" aria-hidden="true"></i> {{ w }}</div>
+      <div class="alert alert-success" ng-if="!$ctrl.explainResult.warnings.length" role="status">{{:: ts('No full-table scans found.') }}</div>
+      <table class="table table-condensed df-results">
+        <thead><tr><th>id</th><th>select_type</th><th>table</th><th>type</th><th>key</th><th>rows</th><th>Extra</th></tr></thead>
+        <tbody><tr ng-repeat="r in $ctrl.explainResult.explain"><td>{{ r.id }}</td><td>{{ r.select_type }}</td><td>{{ r.table }}</td><td>{{ r.type }}</td><td>{{ r.key }}</td><td>{{ r.rows }}</td><td>{{ r.Extra }}</td></tr></tbody>
+      </table>
+    </div>
+  </fieldset>
+
+  <!-- Stored field status -->
+  <fieldset class="df-tools-section" ng-if="!$ctrl.isNew() && $ctrl.original.storage === 'stored'">
+    <legend>{{:: ts('Stored values') }}</legend>
+    <p>
+      {{:: ts('Last run:') }} <strong>{{ $ctrl.field.last_run_date || ts('never') }}</strong>
+      <span ng-if="$ctrl.field.last_run_status">({{ $ctrl.field.last_run_status }}, {{ ts('%1 rows changed', {1: $ctrl.field.last_run_rows || 0}) }})</span>.
+      {{:: ts('Last full recompute:') }} <strong>{{ $ctrl.field.last_full_run_date || ts('never') }}</strong>.
+      <a ng-href="{{ $ctrl.runsUrl() }}">{{:: ts('Run log') }}</a>
+    </p>
+    <button type="button" class="btn btn-default" ng-click="$ctrl.dryRun()"><i class="crm-i fa-eye" aria-hidden="true"></i> {{:: ts('Dry run') }}</button>
+    <button type="button" class="btn btn-default" ng-click="$ctrl.recompute()" ng-disabled="$ctrl.recomputing || $ctrl.dirty"><i class="crm-i fa-refresh" aria-hidden="true"></i> {{:: ts('Recompute now') }}</button>
+    <table class="table table-condensed df-results" ng-if="$ctrl.recomputeResult">
+      <thead><tr><th>{{:: ts('Field') }}</th><th>{{:: ts('Status') }}</th><th>{{:: ts('Rows changed') }}</th></tr></thead>
+      <tbody><tr ng-repeat="r in $ctrl.recomputeResult"><td>{{ r.name }} <small ng-if="r.propagated" class="text-muted">{{:: ts('(depends on this field)') }}</small></td><td>{{ r.status }} {{ r.error }}</td><td>{{ r.rows_affected }}</td></tr></tbody>
+    </table>
+  </fieldset>
+</div>
+<div ng-if="$ctrl.loading" class="crm-loading-element">{{:: ts('Loading...') }}</div>

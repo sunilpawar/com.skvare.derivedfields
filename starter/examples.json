@@ -1,0 +1,422 @@
+{
+  "format": "com.skvare.derivedfields",
+  "version": 1,
+  "label": "Examples: one of each kind of derived field",
+  "description": "22 demo fields (machine names start with demo_) showing formulas and rollups, virtual and stored, parent links, option labels, date windows, time-relative fields, and a formula that reads a rollup. Each field's description says what it demonstrates. Delete them from the field list when you are done.",
+  "fields": [
+    {
+      "name": "demo_net_amount",
+      "label": "Demo: Net amount",
+      "entity": "Contribution",
+      "return_type": "Money",
+      "expression": "{total_amount} - BLANKVALUE({fee_amount}, 0)",
+      "description": "[Formula · Virtual] Arithmetic on the same record. BLANKVALUE() uses 0 when there is no fee. See it in SearchKit on Contributions, or test it in the editor with a contribution ID.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 10
+    },
+    {
+      "name": "demo_gift_size",
+      "label": "Demo: Gift size band",
+      "entity": "Contribution",
+      "return_type": "String",
+      "expression": "IF({total_amount} >= 1000, \"Major\",\n  IF({total_amount} >= 100, \"Mid\", \"Small\"))",
+      "description": "[Formula · Virtual] Nested IF() turns an amount into a band. Group or filter by it in SearchKit.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 20
+    },
+    {
+      "name": "demo_type_and_status",
+      "label": "Demo: Type and status",
+      "entity": "Contribution",
+      "return_type": "String",
+      "expression": "{financial_type_id:label} & \" · \" & {contribution_status_id:label}",
+      "description": "[Formula · Virtual] :label shows an option's label instead of its ID; & joins text.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 30
+    },
+    {
+      "name": "demo_donor_and_city",
+      "label": "Demo: Donor and city",
+      "entity": "Contribution",
+      "return_type": "String",
+      "expression": "{contact_id.display_name} & \" (\" & BLANKVALUE({contact_id.address_primary.city}, \"no city\") & \")\"",
+      "description": "[Formula · Virtual] Reads parent records: the contribution's contact, then that contact's primary address (two links).",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 40
+    },
+    {
+      "name": "demo_fiscal_year",
+      "label": "Demo: Fiscal year",
+      "entity": "Contribution",
+      "return_type": "String",
+      "expression": "\"FY\" & TEXT(FISCAL_YEAR({receive_date}))",
+      "description": "[Formula · Virtual] FISCAL_YEAR() uses the site's fiscal year start (Administer > Localization > Date Formats).",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 50
+    },
+    {
+      "name": "demo_days_since_received",
+      "label": "Demo: Days since received",
+      "entity": "Contribution",
+      "return_type": "Integer",
+      "expression": "TODAY() - {receive_date}",
+      "description": "[Formula · Virtual · Time-relative] Subtracting two dates gives days. TODAY() makes the field time-relative; as a virtual field it is always current.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 60
+    },
+    {
+      "name": "demo_sort_label",
+      "label": "Demo: Sort label",
+      "entity": "Contact",
+      "return_type": "String",
+      "expression": "IF(ISBLANK({last_name}), {display_name},\n  UPPER({last_name}) & \", \" & {first_name})",
+      "description": "[Formula · Virtual] ISBLANK() and text functions: \"SMITH, Jane\" for people, the display name for organizations and households.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 70
+    },
+    {
+      "name": "demo_age",
+      "label": "Demo: Age",
+      "entity": "Contact",
+      "return_type": "Integer",
+      "expression": "AGE({birth_date})",
+      "description": "[Formula · Virtual · Time-relative] Whole years since the birth date; blank when there is no birth date.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 80
+    },
+    {
+      "name": "demo_has_email",
+      "label": "Demo: Has email",
+      "entity": "Contact",
+      "return_type": "Boolean",
+      "expression": "NOT(ISBLANK({email_primary.email}))",
+      "description": "[Formula · Virtual] A Yes/No field that looks through to the contact's primary email record.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 90
+    },
+    {
+      "name": "demo_lifetime_giving",
+      "label": "Demo: Lifetime giving",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "field": "total_amount",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ]
+      },
+      "description": "[Rollup · Stored] SUM of completed, non-test contributions. Stored in the read-only custom group \"Derived Fields (Contact)\", so it shows on the contact summary and works in smart groups, reports, tokens and exports. Blank handling 'zero' stores 0 for non-donors.",
+      "is_active": true,
+      "weight": 100
+    },
+    {
+      "name": "demo_last_gift_date",
+      "label": "Demo: Last gift date",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "return_type": "Date",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "MAX",
+        "field": "receive_date",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ]
+      },
+      "description": "[Rollup · Stored] MAX of the receive date of completed contributions. Updates when a contribution is added, edited or deleted.",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 110
+    },
+    {
+      "name": "demo_last_gift_amount",
+      "label": "Demo: Last gift amount",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "return_type": "Money",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "LAST",
+        "field": "total_amount",
+        "order_by": "receive_date",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ]
+      },
+      "description": "[Rollup · Stored] LAST takes the amount from the most recent contribution (ordered by receive date). FIRST would take the earliest.",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 120
+    },
+    {
+      "name": "demo_gifts_this_fy",
+      "label": "Demo: Gifts this fiscal year",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "virtual",
+      "return_type": "Integer",
+      "blank_mode": "zero",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "COUNT",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "window": {
+          "field": "receive_date",
+          "period": "current_fiscal_year"
+        }
+      },
+      "description": "[Rollup · Virtual · Time-relative] COUNT with a date window. Virtual rollups are always current but run a subquery per row; fine for small lists, use stored for large ones.",
+      "is_active": true,
+      "weight": 130
+    },
+    {
+      "name": "demo_soft_credit_total",
+      "label": "Demo: Soft credits received",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "rollup_definition": {
+        "child": "ContributionSoft",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "field": "amount"
+      },
+      "description": "[Rollup · Stored] Rollups work over any child records that link to the contact; here, soft credits.",
+      "is_active": true,
+      "weight": 140
+    },
+    {
+      "name": "demo_donor_tier",
+      "label": "Demo: Donor tier",
+      "entity": "Contact",
+      "storage": "stored",
+      "return_type": "String",
+      "expression": "IF({demo_lifetime_giving} >= 1000, \"Major\",\n  IF({demo_lifetime_giving} >= 100, \"Mid-level\",\n    IF({demo_lifetime_giving} > 0, \"Donor\", \"Prospect\")))",
+      "description": "[Formula · Stored] A formula that reads another derived field (Demo: Lifetime giving). Stored fields are recomputed in dependency order, so the tier changes as soon as a gift is recorded.",
+      "type": "formula",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 150
+    },
+    {
+      "name": "demo_days_since_last_gift",
+      "label": "Demo: Days since last gift",
+      "entity": "Contact",
+      "storage": "stored",
+      "return_type": "Integer",
+      "expression": "TODAY() - {demo_last_gift_date}",
+      "description": "[Formula · Stored · Time-relative] Reads the stored last gift date. Because it uses TODAY(), the scheduled job refreshes it (hourly by default).",
+      "type": "formula",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 160
+    },
+    {
+      "name": "demo_active_memberships",
+      "label": "Demo: Active memberships",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "virtual",
+      "return_type": "Integer",
+      "blank_mode": "zero",
+      "rollup_definition": {
+        "child": "Membership",
+        "link": "contact_id",
+        "aggregate": "COUNT",
+        "filters": [
+          [
+            "status_id:name",
+            "IN",
+            [
+              "New",
+              "Current",
+              "Grace"
+            ]
+          ]
+        ]
+      },
+      "description": "[Rollup · Virtual] Filters can match option names (status_id:name IN New, Current, Grace) instead of site-specific IDs, so the definition is portable.",
+      "is_active": true,
+      "weight": 170
+    },
+    {
+      "name": "demo_events_attended",
+      "label": "Demo: Events attended",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "return_type": "Integer",
+      "blank_mode": "zero",
+      "rollup_definition": {
+        "child": "Participant",
+        "link": "contact_id",
+        "aggregate": "COUNT",
+        "filters": [
+          [
+            "status_id:name",
+            "=",
+            "Attended"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ]
+        ]
+      },
+      "description": "[Rollup · Stored] Number of event registrations with status Attended.",
+      "is_active": true,
+      "weight": 180
+    },
+    {
+      "name": "demo_expires_soon",
+      "label": "Demo: Expires within 30 days",
+      "entity": "Membership",
+      "return_type": "Boolean",
+      "expression": "AND(NOT(ISBLANK({end_date})),\n  DAYS_BETWEEN(TODAY(), {end_date}) BETWEEN 0 AND 30)",
+      "description": "[Formula · Virtual · Time-relative] AND(), ISBLANK(), DAYS_BETWEEN() and BETWEEN. Use it in a SearchKit renewal list.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 190
+    },
+    {
+      "name": "demo_years_as_member",
+      "label": "Demo: Years as member",
+      "entity": "Membership",
+      "return_type": "Integer",
+      "expression": "FLOOR(DAYS_BETWEEN({join_date}, BLANKVALUE({end_date}, TODAY())) / 365)",
+      "description": "[Formula · Virtual · Time-relative] Whole years from the join date to the end date (or today, for lifetime memberships).",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 200
+    },
+    {
+      "name": "demo_event_and_year",
+      "label": "Demo: Event and year",
+      "entity": "Participant",
+      "return_type": "String",
+      "expression": "{event_id.title} & \" (\" & TEXT(YEAR({event_id.start_date})) & \")\"",
+      "description": "[Formula · Virtual] Reads the parent event's title and start date from a registration.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 210
+    },
+    {
+      "name": "demo_overdue",
+      "label": "Demo: Overdue",
+      "entity": "Activity",
+      "return_type": "Boolean",
+      "expression": "AND({status_id:name} = \"Scheduled\", {activity_date_time} < NOW())",
+      "description": "[Formula · Virtual · Time-relative] :name compares against an option's machine name, which is the same on every site; NOW() includes the time of day.",
+      "type": "formula",
+      "storage": "virtual",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 220
+    }
+  ]
+}
