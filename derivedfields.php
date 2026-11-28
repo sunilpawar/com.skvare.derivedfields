@@ -97,6 +97,16 @@ function derivedfields_civicrm_merge($type, &$data, $mainId = NULL, $otherId = N
   if ($type === 'sqls' && $mainId) {
     ChangeTracker::recomputeAllFor('Contact', [(int) $mainId]);
   }
+  // Batch ("safe mode") merges skip pairs whose fields conflict. Stored
+  // derived values always differ between duplicates and are recomputed for
+  // the survivor, so they must never count as a conflict.
+  if ($type === 'batch' && !empty($data['fields_in_conflict'])) {
+    foreach (Registry::forEntity('Contact', 'stored') as $def) {
+      if (!empty($def['custom_field_id'])) {
+        unset($data['fields_in_conflict']['move_custom_' . $def['custom_field_id']]);
+      }
+    }
+  }
 }
 
 /**

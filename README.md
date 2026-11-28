@@ -7,7 +7,7 @@ Calculated fields for CiviCRM, defined with a spreadsheet-style formula language
 
 Every field is **virtual** (computed when read, always fresh) or **stored** (written to a read-only custom field, usable everywhere). One compiler produces both, so a field returns the same value in either mode.
 
-The design is in [docs/PLAN.md](docs/PLAN.md), including what this release covers.
+The design is in [docs/PLAN.md](docs/PLAN.md), including what this release covers. For how it differs from Summary Fields and Synopsis, and when to choose which, see [docs/COMPARISON.md](docs/COMPARISON.md).
 
 ## Requirements
 
