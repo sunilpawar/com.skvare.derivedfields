@@ -111,7 +111,12 @@ How typical Summary Fields and Synopsis statistics look in Derived Fields. Each 
 | Average annual (calendar year) contribution | Not yet possible (needs COUNT DISTINCT) |
 | Related contacts' contributions | Not possible without the raw-SQL type |
 
-The **Contact giving statistics** starter pack (Import / Export page) installs Synopsis's 24 defaults in one step.
+Two starter packs on the Import / Export page install these in one step:
+
+- **Common statistics (Summary Fields / Synopsis equivalents)** (`starter/common-statistics.json`): every row above that Derived Fields supports, as 15 stored contact fields.
+- **Contact giving statistics** (`starter/synopsis-defaults.json`): Synopsis's 24 defaults.
+
+The giving fields in both packs share machine names and definitions, so installing both adds each field only once.
 
 ## Moving from Summary Fields or Synopsis
 

@@ -38,7 +38,15 @@ Grant **Derived Fields: administer** (`administer derivedfields`) to the people 
 3. Enter a record ID under **Test against records** to see the value and the SQL, then **Save**.
 4. In SearchKit, the field appears on Contribution under its label. APIv4 can select, filter and sort on it by its machine name.
 
-For a ready-made set of donor statistics, open **Import / Export** and install the **Contact giving statistics** starter pack: 24 stored rollups matching the defaults of Synopsis and SumFields (lifetime and 12-month totals and counts, fiscal-year totals, deductible totals, first/last/largest gift amount, date and campaign, averages, last membership payment).
+Ready-made sets are on the **Import / Export** page. Nothing is installed automatically:
+
+| Pack | Fields | Contents |
+|---|---|---|
+| Contact giving statistics (`starter/synopsis-defaults.json`) | 24 | Synopsis's defaults: lifetime and 12-month totals and counts, fiscal-year totals, deductible totals, first/last/largest gift amount, date and campaign, averages, last membership payment |
+| Common statistics (`starter/common-statistics.json`) | 15 | The statistics mapped in [docs/COMPARISON.md](docs/COMPARISON.md): giving, soft credits, latest membership end date, event registrations, attendance and attendance rate, last attended event, email opens |
+| Examples (`starter/examples.json`) | 22 | One of each kind of field (prefixed `demo_`), for learning; not meant for production |
+
+Giving fields shared by the first two packs have the same machine names, so installing both adds each field once. Install from the command line with `cv api4 DerivedField.import '{"pack":"common-statistics"}'`.
 
 ## Concepts
 

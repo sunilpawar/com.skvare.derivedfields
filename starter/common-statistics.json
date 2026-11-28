@@ -1,0 +1,490 @@
+{
+  "format": "com.skvare.derivedfields",
+  "version": 1,
+  "label": "Common statistics (Summary Fields / Synopsis equivalents)",
+  "description": "15 stored contact statistics from the comparison guide (docs/COMPARISON.md): lifetime, fiscal-year, deductible and 12-month giving; last and largest gift; soft credits; latest membership end date; event registrations, attendance and attendance rate; last attended event; email opens. Giving fields share machine names and definitions with the Synopsis pack, so installing both adds each field once.",
+  "fields": [
+    {
+      "name": "giving_lifetime_total",
+      "label": "Lifetime giving",
+      "description": "Total of completed contributions, all time.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount"
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 10
+    },
+    {
+      "name": "giving_this_fy_total",
+      "label": "Giving this fiscal year",
+      "description": "Total of completed contributions this fiscal year.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "current_fiscal_year"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 20
+    },
+    {
+      "name": "giving_last_fy_total",
+      "label": "Giving last fiscal year",
+      "description": "Total of completed contributions last fiscal year.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "last_fiscal_year"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 30
+    },
+    {
+      "name": "giving_this_fy_deductible",
+      "label": "Deductible giving this fiscal year",
+      "description": "Total of completed contributions with a tax-deductible financial type, this fiscal year.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ],
+          [
+            "financial_type_id.is_deductible",
+            "=",
+            true
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "current_fiscal_year"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 40
+    },
+    {
+      "name": "giving_12m_total",
+      "label": "Giving in the last 12 months",
+      "description": "Total of completed contributions received in the last 12 months.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "window": {
+          "field": "receive_date",
+          "period": "last_12_months"
+        }
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 50
+    },
+    {
+      "name": "giving_last_date",
+      "label": "Last gift date",
+      "description": "Date of the most recent completed contribution.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "MAX",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "receive_date"
+      },
+      "return_type": "Date",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 60
+    },
+    {
+      "name": "giving_last_amount",
+      "label": "Last gift amount",
+      "description": "Amount of the most recent completed contribution.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "LAST",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "total_amount",
+        "order_by": "receive_date"
+      },
+      "return_type": "Money",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 70
+    },
+    {
+      "name": "giving_largest_date",
+      "label": "Largest gift date",
+      "description": "Date of the largest completed contribution (the latest one if tied).",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Contribution",
+        "link": "contact_id",
+        "aggregate": "LAST",
+        "filters": [
+          [
+            "contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ],
+          [
+            "is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "receive_date",
+        "order_by": "total_amount"
+      },
+      "return_type": "Date",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 80
+    },
+    {
+      "name": "giving_soft_credit_total",
+      "label": "Total lifetime soft credits",
+      "description": "Sum of soft credits received on completed, non-test contributions (Summary Fields: Total Lifetime Soft Credits).",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "ContributionSoft",
+        "link": "contact_id",
+        "aggregate": "SUM",
+        "filters": [
+          [
+            "contribution_id.contribution_status_id:name",
+            "=",
+            "Completed"
+          ],
+          [
+            "contribution_id.is_test",
+            "=",
+            false
+          ],
+          [
+            "contribution_id.is_template",
+            "=",
+            false
+          ]
+        ],
+        "field": "amount"
+      },
+      "return_type": "Money",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 90
+    },
+    {
+      "name": "membership_latest_end_date",
+      "label": "Latest membership end date",
+      "description": "Latest end date across the contact's memberships (Summary Fields: Latest membership end date).",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Membership",
+        "link": "contact_id",
+        "aggregate": "MAX",
+        "filters": [
+          [
+            "is_test",
+            "=",
+            false
+          ]
+        ],
+        "field": "end_date"
+      },
+      "return_type": "Date",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 100
+    },
+    {
+      "name": "events_registered",
+      "label": "Number of event registrations",
+      "description": "All non-test event registrations, any status (Summary Fields: Total Number of events).",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Participant",
+        "link": "contact_id",
+        "aggregate": "COUNT",
+        "filters": [
+          [
+            "is_test",
+            "=",
+            false
+          ]
+        ]
+      },
+      "return_type": "Integer",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 110
+    },
+    {
+      "name": "events_attended",
+      "label": "Number of events attended",
+      "description": "Non-test registrations with status Attended (Summary Fields: Number of events attended). Add statuses to the filter if your site uses others for attendance.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Participant",
+        "link": "contact_id",
+        "aggregate": "COUNT",
+        "filters": [
+          [
+            "status_id:name",
+            "IN",
+            [
+              "Attended"
+            ]
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ]
+        ]
+      },
+      "return_type": "Integer",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 120
+    },
+    {
+      "name": "events_attended_percent",
+      "label": "Events attended (% of registrations)",
+      "entity": "Contact",
+      "type": "formula",
+      "storage": "stored",
+      "return_type": "Float",
+      "blank_mode": "propagate",
+      "expression": "IF({events_registered} > 0,\n  ROUND({events_attended} * 100 / {events_registered}, 1),\n  NULL)",
+      "description": "Formula over the two event rollups; blank when the contact has no registrations (Summary Fields: Events attended as percent of total).",
+      "is_active": true,
+      "weight": 130
+    },
+    {
+      "name": "events_last_attended_name",
+      "label": "Name of the last attended event",
+      "description": "Title of the most recent event (by event start date) the contact attended (Summary Fields: Name of the last attended event).",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "Participant",
+        "link": "contact_id",
+        "aggregate": "LAST",
+        "filters": [
+          [
+            "status_id:name",
+            "IN",
+            [
+              "Attended"
+            ]
+          ],
+          [
+            "is_test",
+            "=",
+            false
+          ]
+        ],
+        "field": "event_id.title",
+        "order_by": "event_id.start_date"
+      },
+      "return_type": "String",
+      "blank_mode": "propagate",
+      "is_active": true,
+      "weight": 140
+    },
+    {
+      "name": "mailing_opens_total",
+      "label": "Email opens (all mailings)",
+      "description": "Number of recorded CiviMail opens, all time. CiviMail records opens without CiviCRM hooks, so this field is refreshed by the daily scheduled recompute rather than immediately.",
+      "entity": "Contact",
+      "type": "rollup",
+      "storage": "stored",
+      "rollup_definition": {
+        "child": "MailingEventOpened",
+        "link": "event_queue_id.contact_id",
+        "aggregate": "COUNT",
+        "filters": []
+      },
+      "return_type": "Integer",
+      "blank_mode": "zero",
+      "is_active": true,
+      "weight": 150
+    }
+  ]
+}
