@@ -45,11 +45,14 @@ class Test extends AbstractAction {
 
     $stored = [];
     $saved = $this->id ? Registry::get((int) $this->id) : NULL;
-    if ($saved && $saved['storage'] === 'stored' && !empty($saved['table_name'])) {
-      $dao = \CRM_Core_DAO::executeQuery(sprintf('SELECT entity_id, `%s` AS v FROM `%s` WHERE entity_id IN (%s)',
-        $saved['column_name'], $saved['table_name'], implode(',', $ids)));
-      while ($dao->fetch()) {
-        $stored[$dao->entity_id] = $dao->v;
+    if ($saved && $saved['storage'] === 'stored' && !empty($saved['table_name']) && $out['values']) {
+      $rows = civicrm_api4($saved['entity'], 'get', [
+        'checkPermissions' => $this->getCheckPermissions(),
+        'select' => ['id', $saved['api_name']],
+        'where' => [['id', 'IN', array_keys($out['values'])]],
+      ]);
+      foreach ($rows as $row) {
+        $stored[$row['id']] = $row[$saved['api_name']] ?? NULL;
       }
     }
     $result->debug['sql'] = $out['sql'];
@@ -58,6 +61,7 @@ class Test extends AbstractAction {
         'id' => $id,
         'found' => array_key_exists($id, $out['values']),
         'value' => $out['values'][$id] ?? NULL,
+        'return_type' => $def['return_type'],
         'sql' => $out['sql'],
       ];
       if ($saved && $saved['storage'] === 'stored') {

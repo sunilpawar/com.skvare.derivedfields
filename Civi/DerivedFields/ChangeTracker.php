@@ -242,7 +242,12 @@ class ChangeTracker {
         RecomputeQueue::enqueue($work, 'change');
       }
       else {
-        Recomputer::run($work, 'change');
+        $results = Recomputer::run($work, 'change');
+        if (array_filter($results, 'is_string')) {
+          // Keep the original work (including propagation) after an inline
+          // failure so a transient problem can recover through cron.
+          RecomputeQueue::enqueue($work, 'change');
+        }
       }
       return $work;
     }

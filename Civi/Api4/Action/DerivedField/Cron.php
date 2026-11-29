@@ -4,11 +4,9 @@ namespace Civi\Api4\Action\DerivedField;
 
 use Civi\Api4\Generic\AbstractAction;
 use Civi\Api4\Generic\Result;
-use Civi\DerivedFields\DependencyGraph;
 use Civi\DerivedFields\RecomputeQueue;
 use Civi\DerivedFields\Recomputer;
 use Civi\DerivedFields\Registry;
-use Civi\DerivedFields\StoredWriter;
 
 /**
  * Scheduled job for stored derived fields.
@@ -61,19 +59,10 @@ class Cron extends AbstractAction {
         $due[$id] = 'cron';
       }
     }
-    foreach (DependencyGraph::topologicalOrder(array_keys($due)) as $id) {
-      if (time() >= $deadline) {
-        $summary['skipped']++;
-        continue;
-      }
-      try {
-        $res = StoredWriter::recompute(Registry::get($id), NULL, $due[$id]);
-        $summary['recomputed'][$id] = $res['rows_affected'];
-      }
-      catch (\Throwable $e) {
-        $summary['recomputed'][$id] = 'error: ' . $e->getMessage();
-      }
-    }
+    // Use the same propagation and upstream-failure handling as manual and
+    // queued runs. Dependencies may need refresh even when not themselves due.
+    $summary['recomputed'] = Recomputer::run(array_fill_keys(array_keys($due), NULL), 'cron', $deadline);
+    $summary['skipped'] = count(array_diff(array_keys($due), array_keys($summary['recomputed'])));
 
     // Keep the run log to a sensible size.
     $days = (int) (\Civi::settings()->get('derivedfields_run_log_days') ?: 90);

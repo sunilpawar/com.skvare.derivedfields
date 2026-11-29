@@ -1,8 +1,8 @@
 {
   "format": "com.skvare.derivedfields",
   "version": 1,
-  "label": "Contact giving statistics (Synopsis / SumFields defaults)",
-  "description": "24 stored rollups on Contact matching the default statistics shipped by Synopsis: lifetime and 12-month totals and counts, fiscal-year totals, deductible totals, first/last/largest gift amount, date and campaign, averages, and last membership payment. Counts only completed, non-test contributions.",
+  "label": "Contact giving statistics (similar to Synopsis / SumFields)",
+  "description": "24 stored rollups on Contact similar to statistics shipped by Synopsis: lifetime and 12-month totals and counts, fiscal-year totals, deductible totals, first/last/largest gift amount, date and campaign, averages, and last membership payment. Counts only completed, non-test contributions. Not an exact Synopsis migration. Add currency filters on multi-currency sites; membership payments use the Member Dues financial type.",
   "fields": [
     {
       "name": "giving_lifetime_total",

@@ -62,6 +62,7 @@
         var links = ctrl.childLinks();
         ctrl.definition.link = links.length ? (_.find(links, {link: 'contact_id'}) || links[0]).link : null;
         ctrl.definition.field = null;
+        ctrl.definition.expression = null;
         ctrl.definition.order_by = null;
         ctrl.definition.filters = [];
         ctrl.rows = [];

@@ -65,6 +65,11 @@
       {{:: ts('Queued recomputes:') }} <strong>{{ $ctrl.queueCount === null ? '-' : $ctrl.queueCount }}</strong>.
       {{:: ts('The scheduled job "Derived Fields: recompute stored values" processes the queue on every cron run.') }}
     </p>
+    <div class="alert alert-danger" ng-if="$ctrl.failedCount">
+      {{ ts('%1 jobs failed after five attempts. Review the run log, correct the cause, then retry.', {1: $ctrl.failedCount}) }}
+      <a ng-href="{{ $ctrl.meta.runsUrl }}">{{:: ts('Run log') }}</a>
+      <button type="button" class="btn btn-default" ng-click="$ctrl.retryFailed()" ng-disabled="$ctrl.retrying">{{:: ts('Retry failed jobs') }}</button>
+    </div>
     <button type="button" class="btn btn-default" ng-click="$ctrl.runCron()"><i class="crm-i fa-clock-o" aria-hidden="true"></i> {{:: ts('Run scheduled job now') }}</button>
     <button type="button" class="btn btn-default" ng-click="$ctrl.recomputeAll()"><i class="crm-i fa-refresh" aria-hidden="true"></i> {{:: ts('Recompute all stored fields') }}</button>
     <pre class="df-code" ng-if="$ctrl.cronResult">{{ $ctrl.cronResult | json }}</pre>

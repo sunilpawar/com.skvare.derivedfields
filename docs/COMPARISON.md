@@ -13,10 +13,10 @@ Facts about the other two come from their published documentation and, for Summa
 | | **Derived Fields** | **Summary Fields** (+ Joinery's add-on) | **Synopsis** |
 |---|---|---|---|
 | **How fields are defined** | Formula (`{total_amount} - {fee_amount}`) or rollup builder (child records, aggregate, filters, date window) in an admin editor | Tick from a fixed list. New fields need a developer to write SQL in PHP (`hook_civicrm_sumfields_definitions`) | An administrator types a MySQL query per field in an admin form |
-| **Ready-made fields** | 24-field starter pack matching Synopsis's defaults, plus a 22-field examples pack | 33 statistics / 54 definitions (contributions, soft credits, memberships, events); +27 with Joinery's add-on (calendar-year totals, related contacts, CiviMail rates, grants) | 24 defaults, plus Minimal / Standard / Advanced JSON configurations |
+| **Ready-made fields** | 24-field giving-statistics starter pack similar to Synopsis, plus a 22-field examples pack | 33 statistics / 54 definitions (contributions, soft credits, memberships, events); +27 with Joinery's add-on (calendar-year totals, related contacts, CiviMail rates, grants) | 24 defaults, plus Minimal / Standard / Advanced JSON configurations |
 | **Records fields can belong to** | Contact, Contribution, Membership, Participant, Activity, Case | Contact | Contact |
 | **Calculations on a single record** (e.g. net amount of each contribution) | Yes (formula type) | No | No (fields are per contact) |
-| **Aggregation** | SUM, COUNT, MIN, MAX, AVG, FIRST, LAST over any child record that links to the parent; APIv4 filters; 10 date windows | Fixed set per field; global settings for financial types, event types, participant statuses | Anything you can express in SQL |
+| **Aggregation** | SUM, COUNT, COUNT DISTINCT, MIN, MAX, AVG, FIRST, LAST over any child record that links to the parent; APIv4 filters; 10 date windows | Fixed set per field; global settings for financial types, event types, participant statuses | Anything you can express in SQL |
 | **Storage** | Virtual (computed when read) or stored (read-only custom field), chosen per field | Stored custom fields | Stored custom fields |
 | **When values update** | After each change is committed (small batches immediately, large ones queued), time-relative fields hourly, everything daily, plus on demand | Immediately via MySQL triggers (default) or on the cron run; hourly job applies configuration changes and fiscal-year rollover | Hourly scheduled job; manual refresh per contact (button or API) |
 | **Who can create a field that runs SQL** | Nobody by default: formulas compile to SQL from a fixed dialect; raw SQL is an opt-in setting plus a separate permission | Developers only (code) | Any administrator of the settings page |
@@ -25,7 +25,7 @@ Facts about the other two come from their published documentation and, for Summa
 | **Reuse an existing custom field** | Yes ("adopt", keeps smart groups working) | No | Yes ("Existing field") |
 | **Contact merge** | Recomputes the survivor; hidden from the merge screen and from batch-merge conflicts | Removed from batch-merge conflicts | Experimental option to hide from the merge screen |
 | **Requires** | CiviCRM 6.0+, SearchKit, Form Builder | CiviCRM 5.65+ | CiviCRM 5.65+ |
-| **Maturity** | 1.0.0-alpha1 (new; not yet proven on very large databases) | Stable, long-established | Stable (1.5.2, Nov 2026; about 28 active installs reported) |
+| **Maturity** | 1.0.0-alpha2 (new; not yet proven on very large databases) | Stable, long-established | Stable; consult the project page for current release and install counts |
 | **License** | AGPL-3.0 | GPL-3.0 | AGPL-3.0 |
 
 ## The main differences
@@ -65,15 +65,15 @@ Derived Fields recomputes in batches of 5,000 records with set-based SQL, and on
 
 - **Synopsis's own documentation** recommends that it be configured by an administrator, warning that "it is quite easy to break your system if you don't know what you're doing". Every field is SQL typed into a form.
 - **Summary Fields** keeps SQL in code, so administrators can't break anything. They also can't add anything.
-- **Derived Fields** never sends admin-written text to MySQL as SQL. Formulas are parsed into a syntax tree, only whitelisted functions compile, every literal is escaped, and field names come from APIv4 metadata. Unknown fields fail at save. Virtual fields respect the viewer's permissions and ACLs. A raw-SQL field type exists for edge cases, but it is off by default and needs both a setting and a dedicated permission.
+- **Derived Fields** compiles formulas and declarative rollups without accepting arbitrary SQL in those types. Formulas are parsed into a syntax tree, only whitelisted functions compile, every literal is escaped, and field names come from APIv4 metadata. Unknown fields fail at save. Virtual fields respect the viewer's permissions and ACLs. A raw-SQL field type exists for edge cases, but it is off by default and needs both a setting and a dedicated permission.
 
 ### 6. Tooling and portability
 
 Derived Fields includes:
 - an editor with field autocomplete, a function palette and errors underlined at the exact position
-- a "test against records" box showing the value and the SQL
+- a "test against records" box showing the value and the SQL, plus an "Explain this value" view of inputs or matching records
 - an EXPLAIN check that warns about full table scans
-- dry-run recomputes and a run log in SearchKit
+- dry-run recomputes, bounded queue retries, failed-job recovery and a run log in SearchKit
 - JSON export/import keyed by machine name, and installable starter packs
 
 Synopsis also exports and imports JSON, and its debug mode prints the SQL. Summary Fields has neither.
@@ -87,7 +87,6 @@ Being honest about the trade-offs:
 - **Current gaps in Derived Fields:**
   - It is alpha and hasn't yet been benchmarked on very large databases.
   - It can't aggregate across relationships (e.g. "giving by household members") without the raw-SQL type.
-  - It has no COUNT DISTINCT, so "average annual giving" (total ÷ number of years with gifts) isn't possible yet.
   - Stored rollups of option fields store the ID, not the label.
 
 ## Mapping common statistics
@@ -108,13 +107,13 @@ How typical Summary Fields and Synopsis statistics look in Derived Fields. Each 
 | Name of the last attended event | Rollup: Participant → `contact_id`, LAST `event_id.title` ordered by `event_id.start_date`, filter `status_id:name = Attended` |
 | Events attended as a percentage | Two COUNT rollups plus a formula: `IF({events_registered} > 0, ROUND({events_attended} * 100 / {events_registered}, 1), NULL)` |
 | CiviMail opens | Rollup: MailingEventOpened → `event_queue_id.contact_id`, COUNT (compiles; not yet tested against mailing data) |
-| Average annual (calendar year) contribution | Not yet possible (needs COUNT DISTINCT) |
+| Average giving per active calendar year | COUNT DISTINCT with expression `YEAR({receive_date})`, then a formula dividing lifetime giving by the year count; use the same filters on both rollups |
 | Related contacts' contributions | Not possible without the raw-SQL type |
 
 Two starter packs on the Import / Export page install these in one step:
 
-- **Common statistics (Summary Fields / Synopsis equivalents)** (`starter/common-statistics.json`): every row above that Derived Fields supports, as 15 stored contact fields.
-- **Contact giving statistics** (`starter/synopsis-defaults.json`): Synopsis's 24 defaults.
+- **Common statistics (Summary Fields / Synopsis equivalents)** (`starter/common-statistics.json`): 15 stored contact fields covering the common giving, membership, event and mailing statistics above. The new distinct-year calculation is configured separately.
+- **Contact giving statistics** (`starter/synopsis-defaults.json`): 24 giving statistics similar to Synopsis; not an exact default-field migration.
 
 The giving fields in both packs share machine names and definitions, so installing both adds each field only once.
 
@@ -135,5 +134,5 @@ On **adopting** the old custom fields instead: Derived Fields can take over an e
 
 - Summary Fields: source code and README of `net.ourpowerbase.sumfields` 5.0.3 (field definitions in `custom.php`, triggers in `sumfields.php`, settings in `settings/sumfields.setting.php`); project page https://github.com/progressivetech/net.ourpowerbase.sumfields
 - Joinery's More Summary Fields: README of `com.joineryhq.jsumfields` 1.3.0; https://github.com/twomice/com.joineryhq.jsumfields
-- Synopsis: extension page and README at https://civicrm.org/extensions/synopsis (version 1.5.2, read November 2026); repository https://lab.civicrm.org/extensions/synopsis
+- Synopsis: extension page and README at https://civicrm.org/extensions/synopsis (consult the project page for current release information); repository https://lab.civicrm.org/extensions/synopsis
 - Derived Fields: this repository; see [README.md](../README.md) and [PLAN.md](PLAN.md)

@@ -102,6 +102,17 @@ class DerivedField extends Generic\DAOEntity {
     return (new Cron(__CLASS__, __FUNCTION__))->setCheckPermissions($checkPermissions);
   }
 
+  /**
+   * Delete derived fields. A field that other fields read can only be
+   * deleted together with them.
+   *
+   * @param bool $checkPermissions
+   * @return \Civi\Api4\Action\DerivedField\Delete
+   */
+  public static function delete($checkPermissions = TRUE) {
+    return (new Action\DerivedField\Delete(__CLASS__, __FUNCTION__))->setCheckPermissions($checkPermissions);
+  }
+
   public static function permissions(): array {
     return [
       'meta' => ['access CiviCRM'],
@@ -109,6 +120,18 @@ class DerivedField extends Generic\DAOEntity {
       'get' => [['administer derivedfields', 'view derivedfields runs']],
       'getFunctions' => ['access CiviCRM'],
     ];
+  }
+
+  public static function queueStatus($checkPermissions = TRUE) {
+    return (new Action\DerivedField\QueueStatus(__CLASS__, __FUNCTION__))->setCheckPermissions($checkPermissions);
+  }
+
+  public static function explainValue($checkPermissions = TRUE) {
+    return (new Action\DerivedField\ExplainValue(__CLASS__, __FUNCTION__))->setCheckPermissions($checkPermissions);
+  }
+
+  public static function retryFailed($checkPermissions = TRUE) {
+    return (new Action\DerivedField\RetryFailed(__CLASS__, __FUNCTION__))->setCheckPermissions($checkPermissions);
   }
 
 }

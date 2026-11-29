@@ -3,9 +3,9 @@
 Calculated fields for CiviCRM, defined with a spreadsheet-style formula language instead of SQL. It brings Salesforce-style formula fields and roll-up summary fields to CiviCRM.
 
 - **Formula fields** compute from the same record and its parents: a contribution's net amount, the donor's city shown on a contribution, a membership "expires within 30 days" flag.
-- **Rollup fields** aggregate child records onto a parent with SUM, COUNT, MIN, MAX, AVG, FIRST or LAST, with filters and a date window: completed contributions this fiscal year, last gift date, largest gift's campaign.
+- **Rollup fields** aggregate child records onto a parent with SUM, COUNT, COUNT DISTINCT, MIN, MAX, AVG, FIRST or LAST, with filters and a date window: completed contributions this fiscal year, last gift date, largest gift's campaign.
 
-Every field is **virtual** (computed when read, always fresh) or **stored** (written to a read-only custom field, usable everywhere). One compiler produces both, so a field returns the same value in either mode.
+Every field is **virtual** (computed when read, always fresh) or **stored** (written to a read-only custom field, usable everywhere). Both modes share the calculation engine. Stored values additionally follow their custom-field type: Money is rounded to two decimals, dates lose the time component, and text is limited to 255 characters.
 
 The design is in [docs/PLAN.md](docs/PLAN.md), including what this release covers. For how it differs from Summary Fields and Synopsis, and when to choose which, see [docs/COMPARISON.md](docs/COMPARISON.md).
 
@@ -42,7 +42,7 @@ Ready-made sets are on the **Import / Export** page. Nothing is installed automa
 
 | Pack | Fields | Contents |
 |---|---|---|
-| Contact giving statistics (`starter/synopsis-defaults.json`) | 24 | Synopsis's defaults: lifetime and 12-month totals and counts, fiscal-year totals, deductible totals, first/last/largest gift amount, date and campaign, averages, last membership payment |
+| Contact giving statistics (`starter/synopsis-defaults.json`) | 24 | Similar to Synopsis: lifetime and 12-month totals and counts, fiscal-year totals, deductible totals, first/last/largest gift amount, date and campaign, averages, last membership payment |
 | Common statistics (`starter/common-statistics.json`) | 15 | The statistics mapped in [docs/COMPARISON.md](docs/COMPARISON.md): giving, soft credits, latest membership end date, event registrations, attendance and attendance rate, last attended event, email opens |
 | Examples (`starter/examples.json`) | 22 | One of each kind of field (prefixed `demo_`), for learning; not meant for production |
 
@@ -60,6 +60,8 @@ Giving fields shared by the first two packs have the same machine names, so inst
 **Stored** fields are ordinary custom fields in a custom group called "Derived Fields (*Entity*)". Everything in CiviCRM sees them: smart groups, reports, tokens, exports, CiviRules. The cost is recompute work and possible brief staleness. A stored rollup aggregates across all financial types; to restrict who sees the value, use custom group permissions.
 
 A formula can read a rollup and vice versa. For example, `TODAY() - {giving_last_date}` reads the stored rollup `giving_last_date`. Stored fields are always recomputed in dependency order.
+
+A field that other fields read can't be deleted on its own, because they would stop working. The error names them; delete them together (select them all in the field list and use the bulk Delete action), or change them first. Switching a field between stored and virtual updates the fields that read it automatically.
 
 ## Formula language
 
@@ -126,9 +128,33 @@ The rollup builder writes a JSON definition, which you can also send through the
 ```
 
 - **child / link**: the child entity and its field pointing at this record. Any APIv4 entity with such a field works: Contribution, ContributionSoft, Membership, Participant, ActivityContact, LineItem, Pledge, and so on.
-- **aggregate**: `SUM`, `COUNT`, `MIN`, `MAX`, `AVG`, `FIRST`, `LAST`. FIRST/LAST take `field` from the child with the lowest/highest `order_by` value (default: the window date field). For example, order by `total_amount` with LAST to get the date of the largest gift.
+- **aggregate**: `SUM`, `COUNT`, `COUNT_DISTINCT`, `MIN`, `MAX`, `AVG`, `FIRST`, `LAST`. COUNT DISTINCT ignores NULL values and counts each distinct value once; an empty string counts as a value. FIRST/LAST take `field` from the child with the lowest/highest `order_by` value (default: the window date field). For example, order by `total_amount` with LAST to get the date of the largest gift.
 - **filters**: APIv4 where clauses, compiled by APIv4 itself. Pseudo-constant suffixes (`:name`), custom fields, joins (`financial_type_id.is_deductible`) and nested `AND`/`OR` groups all work.
 - **window**: `all_time`, `last_30_days`, `last_90_days`, `last_12_months`, `current_year`, `last_year`, `current_fiscal_year`, `last_fiscal_year`, `prior_fiscal_year`, or `custom` with `from`/`to` (YYYY-MM-DD).
+
+A rollup can aggregate a formula instead of a field. Use `expression` and omit `field`, for example:
+
+```json
+{
+  "child": "Contribution",
+  "link": "contact_id",
+  "aggregate": "COUNT_DISTINCT",
+  "expression": "YEAR({receive_date})",
+  "filters": [["contribution_status_id:name", "=", "Completed"], ["is_test", "=", false]]
+}
+```
+
+This counts calendar years with gifts. A separate formula can divide lifetime giving by that rollup to calculate average giving per active giving year. Expressions use the same formula compiler, permissions, dependencies, and time-relative tracking as formula fields.
+
+## Explain this value
+
+Test records in the editor, then click **Explain this value** beside a result. Formula explanations show input fields and values. Rollup explanations show the filters, resolved date window, and matching source IDs and values in pages of 50. FIRST/LAST results show the winning record first; COUNT DISTINCT lists matching records, including repeated values.
+
+The calculated result uses the viewer's permissions. Stored values are read through permission-checked APIv4 and can reflect a broader source dataset than the viewer can inspect. Run timestamps describe the field's last run/full recompute, not an individual record's refresh. SQL performance analysis remains a separate **Check performance (EXPLAIN)** action.
+
+```bash
+cv api4 DerivedField.explainValue '{"id": 5, "entityId": 12, "limit": 50, "offset": 0}'
+```
 
 ## Keeping stored values current
 
@@ -140,7 +166,11 @@ The rollup builder writes a JSON definition, which you can also send through the
 
 Changes are de-duplicated per request: an import touching one contact 40 times recomputes it once. Up to 200 affected values (configurable) are recomputed at the end of the request; larger changes go to the queue for the scheduled job. Fields that read other derived fields are updated afterwards, in dependency order.
 
+Switching a field between stored and virtual automatically rebuilds its dependent formulas and rollups, including indirect dependents, and queues stored dependents for recalculation.
+
 Recomputes are set-based. Each batch of 5,000 IDs runs one SELECT through APIv4 into a temporary table, then one UPDATE of changed rows and one INSERT of new ones. Unchanged rows are never rewritten.
+
+Failed queue jobs are retried with increasing delays (60, 120, 240, and 480 seconds). After five failed attempts, work is retained in a failed-job queue. The **Import / Export** page shows the failed count and a **Retry failed jobs** button; the run log contains the calculation errors. Manual retry moves up to 1,000 jobs back to the scheduled queue. A dependent is not written after an upstream failure in the same recompute run.
 
 **Large imports:** set the `derivedfields_defer` setting, or `\Civi::$statics['derivedfields.defer'] = TRUE;` for one process. On-change work is then skipped, and the next scheduled full recompute catches up.
 
@@ -177,20 +207,28 @@ cv api4 DerivedField.cron
 
 Virtual fields are ordinary APIv4 fields on their entity: `Contribution.get` with `select: ["net_amount"]`, `where: [["net_amount", ">", 100]]`. Stored fields are custom fields: `Contact.get` with `select: ["DerivedFields_Contact.giving_last_date"]`.
 
+## Upgrading from alpha1
+
+Run the extension database upgrades after updating the code (`cv updb`, or the Extensions upgrade screen). Revision 1001 rebuilds active formula/rollup metadata and queues stored fields for recalculation. Custom field IDs and existing references are preserved. Disabled definitions are recompiled when enabled; raw SQL definitions are left unchanged.
+
+If a definition cannot compile (for example, a referenced custom field was deleted), the upgrade logs its ID, name and error in the CiviCRM log and continues with independent definitions. The broken definition and any dependents that cannot be rebuilt retain their previous metadata. Repair and re-save those definitions before recomputing them.
+
 ## Adopting an existing custom field
 
 A stored field can take over an existing custom field instead of creating a new one. Pick it under **Custom field** in the editor, or pass `custom_field_id` when creating. Smart groups, reports and profiles that use the field keep working, and it becomes read-only. If the derived field is deleted later, the adopted field becomes editable again and keeps its last values. This is how sites move from Synopsis or SumFields fields without breaking anything.
 
+Adopted fields must match the entity and result type and cannot be shared between definitions. Changing the result type of an extension-managed field recreates its own custom field and schedules recalculation; adopted custom fields are never retyped this way.
+
 ## Security
 
-No admin-written text reaches MySQL as SQL.
+Formula and rollup inputs do not become arbitrary SQL. The optional raw-SQL type is an explicit exception.
 
 - Formulas parse to a syntax tree. Only whitelisted functions compile, and each maps to a fixed SQL template.
 - Every literal becomes an escaped, quoted value. Identifiers come from APIv4 field metadata, never from formula text.
 - Unknown fields and functions fail at save, with an error naming them. The saving admin's field permissions apply.
 - Virtual fields render through APIv4 queries, so viewers get their own ACL joins and cannot see parent fields they couldn't otherwise.
 - APIv4 rejects writes to stored values. On forms they are view-only.
-- The **raw SQL** field type is an escape hatch for edge cases. It is off by default. It needs the `derivedfields_allow_raw_sql` setting, and the `administer derivedfields raw sql` permission, which only exists while that setting is on.
+- The **raw SQL** field type is an escape hatch for edge cases. It is off by default. It needs the `derivedfields_allow_raw_sql` setting, and the `administer derivedfields raw sql` permission, which only exists while that setting is on. Permission-checked preview actions require it too. Disabling the setting removes virtual raw-SQL fields from API4/SearchKit discovery and skips raw-SQL definitions during scheduled or queued recomputes. Their definitions and existing stored values remain. Existing searches explicitly selecting a disabled virtual field must be updated or the setting re-enabled.
 
 | Permission | Grants |
 | --- | --- |
@@ -222,6 +260,8 @@ No admin-written text reaches MySQL as SQL.
 - Stored text values are limited to 255 characters.
 - A Synopsis JSON migration wizard is not included yet. Install the starter pack and adopt existing fields instead.
 
+Starter-pack assumptions: giving totals are not currency-converted or separated by currency; add currency filters before using them on a multi-currency site. Membership-payment fields select the `Member Dues` financial type, which may not represent all membership payments on your site. The 24-field giving pack is similar to Synopsis, not an exact migration of its defaults: it omits average annual giving, prior-fiscal-year gift count and prior-fiscal-year deductible giving, and includes other statistics instead.
+
 ## Development
 
 ```
@@ -239,10 +279,20 @@ Run the compiler tests (no CiviCRM or PHPUnit needed):
 
 ```bash
 php tests/bin/run-formula-tests.php            # 269 golden cases + unit and injection tests
+php tests/bin/run-runtime-tests.php            # queue failures, retries and dependency failure handling
+node tests/bin/run-editor-tests.js             # numeric/text/blank comparisons in Test results
 php tests/bin/run-formula-tests.php --update   # re-record golden.json after an intended change; review the diff
 ```
 
 With PHPUnit on a buildkit site: `phpunit --testsuite formula`, and `phpunit --testsuite e2e` for the end-to-end suite (creates contacts and contributions, refunds, soft credits, merges, and checks stored values after `postCommit`, cron drift and virtual/stored equivalence).
+
+Additional regression tests run against a fully bootstrapped **development** site. They create uniquely named fixtures and remove only those fixtures, leaving pre-existing definitions and contacts intact:
+
+```bash
+DERIVEDFIELDS_TEST_SITE=1 cv php:script tests/bin/run-integration-tests.php
+```
+
+These cover permission boundaries, constant edits, rollup dependency propagation, distinct counts, value explanations, stored-field type changes, raw-SQL setting changes, storage-mode changes and metadata upgrades with broken definitions. The existing headless E2E suite is separate; its setup deletes all derived definitions and must only run on a disposable test database. Full starter-pack reference-query equivalence and the large-database benchmark remain outstanding.
 
 ## License
 

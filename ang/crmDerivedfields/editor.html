@@ -166,16 +166,49 @@
     </div>
     <div class="alert alert-danger" ng-if="$ctrl.testError" role="alert">{{ $ctrl.testError }}</div>
     <table class="table table-striped df-results" ng-if="$ctrl.testResult">
-      <thead><tr><th>{{:: ts('ID') }}</th><th>{{:: ts('Value') }}</th><th ng-if="$ctrl.testResult[0].stored_value !== undefined">{{:: ts('Stored value') }}</th></tr></thead>
+      <thead><tr><th>{{:: ts('ID') }}</th><th>{{:: ts('Value') }}</th><th ng-if="$ctrl.testResult[0].stored_value !== undefined">{{:: ts('Stored value') }}</th><th>{{:: ts('Details') }}</th></tr></thead>
       <tbody>
         <tr ng-repeat="row in $ctrl.testResult">
           <td>{{ row.id }}</td>
           <td><span ng-if="row.found">{{ $ctrl.formatValue(row.value) }}</span><em ng-if="!row.found" class="text-muted">{{:: ts('record not found or not visible') }}</em></td>
-          <td ng-if="row.stored_value !== undefined" ng-class="{'bg-warning': row.found && (row.stored_value + '') !== (row.value + '')}">{{ $ctrl.formatValue(row.stored_value) }}</td>
+          <td ng-if="row.stored_value !== undefined" ng-class="{'bg-warning': row.found && !$ctrl.valuesMatch(row)}">{{ $ctrl.formatValue(row.stored_value) }}</td>
+          <td><button type="button" class="btn btn-xs btn-default" ng-if="row.found" ng-disabled="$ctrl.explainingValue" ng-click="$ctrl.explainValue(row.id)">{{:: ts('Explain this value') }}</button></td>
         </tr>
       </tbody>
     </table>
     <details ng-if="$ctrl.testResult"><summary>{{:: ts('SQL') }}</summary><pre class="df-code df-sql">{{ $ctrl.testResult[0].sql }}</pre></details>
+
+    <div class="alert alert-danger" ng-if="$ctrl.valueExplanationError" role="alert">{{ $ctrl.valueExplanationError }}</div>
+    <div class="panel panel-default" ng-if="$ctrl.valueExplanation">
+      <div class="panel-heading">{{ ts('Value explanation for %1 #%2', {1: $ctrl.valueExplanation.entity, 2: $ctrl.valueExplanation.entity_id}) }}</div>
+      <div class="panel-body">
+        <p>{{:: ts('Calculated value:') }} <strong>{{ $ctrl.formatValue($ctrl.valueExplanation.value) }}</strong></p>
+        <p ng-if="$ctrl.valueExplanation.stored_value !== undefined">
+          {{:: ts('Stored value:') }} <strong>{{ $ctrl.formatValue($ctrl.valueExplanation.stored_value) }}</strong>.
+          {{:: ts('Last full recompute of this field:') }} {{ $ctrl.valueExplanation.last_full_run_date || ts('never') }}.
+          {{:: ts('The calculation below uses records you can access. A stored value may include additional restricted records.') }}
+        </p>
+        <pre ng-if="$ctrl.valueExplanation.expression" class="df-code">{{ $ctrl.valueExplanation.expression }}</pre>
+        <table class="table table-condensed" ng-if="$ctrl.valueExplanation.inputs.length">
+          <thead><tr><th>{{:: ts('Input field') }}</th><th>{{:: ts('Value') }}</th></tr></thead>
+          <tbody><tr ng-repeat="input in $ctrl.valueExplanation.inputs"><td>{{ input.field }}</td><td>{{ $ctrl.formatValue(input.value) }}</td></tr></tbody>
+        </table>
+        <div ng-if="$ctrl.valueExplanation.type === 'rollup'">
+          <p>{{ $ctrl.valueExplanation.aggregate }}: {{ $ctrl.valueExplanation.child }} / {{ $ctrl.valueExplanation.field || $ctrl.valueExplanation.expression || ts('all records') }}</p>
+          <p ng-if="$ctrl.valueExplanation.window">{{:: ts('Date window:') }} {{ $ctrl.valueExplanation.window[0] || ts('any start') }} – {{ $ctrl.valueExplanation.window[1] || ts('any end') }}</p>
+          <details ng-if="$ctrl.valueExplanation.filters.length"><summary>{{:: ts('Applied filters') }}</summary><pre>{{ $ctrl.valueExplanation.filters | json }}</pre></details>
+          <p ng-if="$ctrl.valueExplanation.aggregate === 'COUNT_DISTINCT'">{{:: ts('Counts unique values across all matching records, ignoring NULL values. Repeated values appear in the list below.') }}</p>
+          <p ng-if="$ctrl.valueExplanation.order_by">{{:: ts('The first record on the first page supplies the result; remaining records are shown for comparison.') }}</p>
+          <table class="table table-condensed">
+            <thead><tr><th>{{:: ts('Source record ID') }}</th><th>{{:: ts('Value') }}</th><th ng-if="$ctrl.valueExplanation.order_by">{{ $ctrl.valueExplanation.order_by }}</th></tr></thead>
+            <tbody><tr ng-repeat="source in $ctrl.valueExplanation.records"><td>{{ source.id }}</td><td>{{ $ctrl.formatValue(source.value) }}</td><td ng-if="$ctrl.valueExplanation.order_by">{{ $ctrl.formatValue(source.order_value) }}</td></tr></tbody>
+          </table>
+          <p ng-if="!$ctrl.valueExplanation.records.length">{{:: ts('No matching records on this page.') }}</p>
+          <button type="button" class="btn btn-default" ng-disabled="$ctrl.explainingValue || !$ctrl.valueExplanation.offset" ng-click="$ctrl.explainValue($ctrl.valueExplanation.entity_id, $ctrl.valueExplanation.offset - $ctrl.valueExplanation.limit)">{{:: ts('Previous') }}</button>
+          <button type="button" class="btn btn-default" ng-disabled="$ctrl.explainingValue || !$ctrl.valueExplanation.has_more" ng-click="$ctrl.explainValue($ctrl.valueExplanation.entity_id, $ctrl.valueExplanation.offset + $ctrl.valueExplanation.limit)">{{:: ts('Next') }}</button>
+        </div>
+      </div>
+    </div>
 
     <div class="alert alert-danger" ng-if="$ctrl.explainError" role="alert">{{ $ctrl.explainError }}</div>
     <div ng-if="$ctrl.explainResult">

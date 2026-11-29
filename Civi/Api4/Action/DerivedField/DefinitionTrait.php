@@ -55,6 +55,9 @@ trait DefinitionTrait {
     }
     $def['entity'] = Util::normalizeEntity($def['entity']);
     $def += ['type' => 'formula', 'storage' => 'virtual', 'blank_mode' => 'propagate', 'label' => $def['name'] ?? 'preview'];
+    if ($def['type'] === 'sql' && $this->getCheckPermissions() && !\CRM_Core_Permission::check('administer derivedfields raw sql')) {
+      throw new \CRM_Core_Exception(E::ts('Previewing raw SQL requires the "administer derivedfields raw sql" permission.'));
+    }
     $result = FieldCompiler::compile($def);
     $def['compiled'] = $result['compiled'];
     $def['return_type'] = $result['return_type'];

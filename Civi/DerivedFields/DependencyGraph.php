@@ -114,6 +114,48 @@ class DependencyGraph {
    * @return int[]
    */
   public static function dependents(int $id): array {
+    return self::directDependents($id);
+  }
+
+  /**
+   * Every definition (enabled or not) that reads a field, from both the
+   * compiled graph and the stored dependency rows. The rows also cover
+   * definitions compiled before rollup references were recorded in the graph.
+   *
+   * @return int[]
+   */
+  public static function referencedBy(int $id): array {
+    $def = Registry::get($id);
+    if (!$def) {
+      return [];
+    }
+    $ids = array_fill_keys(self::directDependents($id), TRUE);
+    // A reference is recorded under the path used to read the field. Only
+    // trust paths that can mean nothing else: a virtual field's name (real
+    // fields can't share it) or an extension-owned custom field (formulas
+    // can't name those directly). An adopted custom field may also be read
+    // directly, and it survives the delete, so it relies on the graph alone.
+    $isVirtual = $def['storage'] === 'virtual';
+    if ($isVirtual || Util::isOwnedGroupName($def['custom_group_name'] ?? NULL)) {
+      $rows = \Civi\Api4\DerivedFieldDependency::get(FALSE)
+        ->addSelect('derived_field_id')
+        ->addWhere('source_entity', '=', $def['entity'])
+        ->addWhere('source_field', '=', $def['api_name'])
+        ->execute();
+      foreach ($rows as $row) {
+        $ids[(int) $row['derived_field_id']] = TRUE;
+      }
+    }
+    unset($ids[$id]);
+    $ids = array_keys($ids);
+    sort($ids);
+    return $ids;
+  }
+
+  /**
+   * @return int[]
+   */
+  private static function directDependents(int $id): array {
     $out = [];
     foreach (self::edges() as $fid => $refs) {
       if (in_array($id, $refs, TRUE)) {

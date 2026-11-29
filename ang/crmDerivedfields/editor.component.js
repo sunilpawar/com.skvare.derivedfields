@@ -11,6 +11,7 @@
       var ctrl = this;
       var validateTimer = null;
       var validateSeq = 0;
+      var explanationSeq = 0;
       var nameEdited = false;
 
       ctrl.meta = dfMeta.meta;
@@ -85,6 +86,8 @@
         $scope.$watch('$ctrl.field', function(newVal, oldVal) {
           if (newVal !== oldVal) {
             ctrl.dirty = true;
+            explanationSeq++;
+            ctrl.valueExplanation = null;
           }
           scheduleValidate();
         }, true);
@@ -313,6 +316,29 @@
         });
       };
 
+      ctrl.explainValue = function(id, offset) {
+        var seq = ++explanationSeq;
+        var values = payload();
+        delete values.id;
+        delete values.custom_field_id;
+        var params = {values: values, entityId: id, offset: offset || 0, limit: 50};
+        if (ctrl.field.id) {
+          params.id = ctrl.field.id;
+        }
+        ctrl.valueExplanationError = null;
+        ctrl.explainingValue = true;
+        crmApi4('DerivedField', 'explainValue', params).then(function(result) {
+          if (seq === explanationSeq) {
+            ctrl.valueExplanation = result[0];
+          }
+        }, function(error) {
+          ctrl.valueExplanation = null;
+          ctrl.valueExplanationError = error.error_message;
+        }).finally(function() {
+          ctrl.explainingValue = false;
+        });
+      };
+
       ctrl.runExplain = function() {
         var values = payload();
         delete values.id;
@@ -339,6 +365,22 @@
           return ts('(blank)');
         }
         return String(value);
+      };
+
+      ctrl.valuesMatch = function(row) {
+        var stored = row.stored_value;
+        var live = row.value;
+        if (stored == null || live == null) {
+          return stored == null && live == null;
+        }
+        // API4 formats numbers; SQL previews may retain decimal padding.
+        // Use the result's type, since the editor may have changed since Test.
+        if (['Integer', 'Float', 'Money', 'Boolean'].indexOf(row.return_type) !== -1 &&
+            String(stored).trim() !== '' && String(live).trim() !== '' &&
+            isFinite(Number(stored)) && isFinite(Number(live))) {
+          return Number(stored) === Number(live);
+        }
+        return String(stored) === String(live);
       };
     }
   });

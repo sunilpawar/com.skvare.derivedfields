@@ -20,24 +20,46 @@ class Recomputer {
    * @param array $work
    *   field ID => int[] record IDs, or NULL for all records of that field.
    * @param string $trigger
+   * @param int|null $deadline
+   *   Stop starting fields after this time and queue remaining work.
    *
    * @return array
    *   field ID => rows changed
    */
-  public static function run(array $work, string $trigger): array {
+  public static function run(array $work, string $trigger, ?int $deadline = NULL): array {
     $pending = [];
     foreach ($work as $fieldId => $ids) {
       self::merge($pending, (int) $fieldId, $ids);
     }
     $results = [];
+    $blocked = [];
     $steps = 0;
     while ($pending && $steps++ < self::MAX_STEPS) {
+      if ($deadline !== NULL && time() >= $deadline) {
+        $remaining = [];
+        foreach ($pending as $fieldId => $ids) {
+          if (isset($blocked[$fieldId])) {
+            $results[$fieldId] = 'error: An upstream derived field failed.';
+            continue;
+          }
+          $remaining[$fieldId] = $ids === NULL ? NULL : array_keys($ids);
+        }
+        if ($remaining) {
+          RecomputeQueue::enqueue($remaining, $trigger);
+        }
+        $pending = [];
+        break;
+      }
       $order = DependencyGraph::topologicalOrder(array_keys($pending));
       $fieldId = $order[0] ?? array_key_first($pending);
       $ids = $pending[$fieldId];
       unset($pending[$fieldId]);
+      if (isset($blocked[$fieldId])) {
+        $results[$fieldId] = 'error: An upstream derived field failed.';
+        continue;
+      }
       $def = Registry::get($fieldId);
-      if (!$def || !$def['is_active']) {
+      if (!$def || !Registry::isAvailable($def)) {
         continue;
       }
       $idList = ($ids === NULL) ? NULL : array_keys($ids);
@@ -49,6 +71,14 @@ class Recomputer {
         catch (\Throwable $e) {
           // Logged by the writer; carry on with other fields.
           $results[$fieldId] = 'error: ' . $e->getMessage();
+          $todo = DependencyGraph::dependents($fieldId);
+          while ($todo) {
+            $dependent = array_pop($todo);
+            if (!isset($blocked[$dependent])) {
+              $blocked[$dependent] = TRUE;
+              $todo = array_merge($todo, DependencyGraph::dependents($dependent));
+            }
+          }
           continue;
         }
       }
@@ -61,6 +91,9 @@ class Recomputer {
         }
         self::merge($pending, $dependentId, $affected);
       }
+    }
+    foreach ($pending as $fieldId => $ids) {
+      $results[$fieldId] = 'error: Recompute propagation limit reached; work must be retried.';
     }
     return $results;
   }

@@ -30,16 +30,24 @@
         ng-options="a.id as a.label for a in $ctrl.meta.aggregates"></select>
     </div>
     <div class="col-sm-6" ng-if="$ctrl.needsField()">
-      <select class="form-control" ng-model="$ctrl.definition.field" aria-label="{{:: ts('Field to aggregate') }}"
+      <select class="form-control" ng-model="$ctrl.definition.field" ng-disabled="$ctrl.definition.expression" aria-label="{{:: ts('Field to aggregate') }}"
         ng-options="f.name as (f.label || f.name) + ' (' + f.name + ')' for f in $ctrl.aggregatableFields()">
         <option value="">{{:: ts('- field -') }}</option>
       </select>
     </div>
     <div class="col-sm-6" ng-if="!$ctrl.needsField()">
-      <select class="form-control" ng-model="$ctrl.definition.field" aria-label="{{:: ts('Count non-blank values of (optional)') }}"
+      <select class="form-control" ng-model="$ctrl.definition.field" ng-disabled="$ctrl.definition.expression" aria-label="{{:: ts('Count non-blank values of (optional)') }}"
         ng-options="f.name as (f.label || f.name) for f in $ctrl.childFields">
         <option value="">{{:: ts('all matching records') }}</option>
       </select>
+    </div>
+  </div>
+
+  <div class="form-group" ng-if="$ctrl.definition.child">
+    <label class="col-sm-3 control-label">{{:: ts('Or calculate each value') }}</label>
+    <div class="col-sm-9">
+      <input class="form-control df-code" ng-model="$ctrl.definition.expression" ng-change="$ctrl.definition.expression && ($ctrl.definition.field = null)" placeholder="YEAR({receive_date})" aria-label="{{:: ts('Expression to aggregate') }}">
+      <p class="help-block">{{:: ts('Optional formula evaluated on each child record. For example, count distinct YEAR({receive_date}) to count years with gifts. NULL values are not counted.') }}</p>
     </div>
   </div>
 

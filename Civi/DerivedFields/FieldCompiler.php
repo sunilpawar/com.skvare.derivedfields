@@ -75,7 +75,7 @@ class FieldCompiler {
       case 'rollup':
         $out = Rollup::compile($def['rollup_definition'] ?? NULL, $entity, $schema, $returnType);
         $result = [
-          'compiled' => ['version' => 1, 'definition' => $out['definition']],
+          'compiled' => ['version' => 2, 'definition' => $out['definition'], 'derived_refs' => $out['derived_refs'], 'dependencies' => $out['dependencies']],
           'return_type' => $out['return_type'],
           'inferred_type' => $out['inferred_type'],
           'time_relative' => $out['time_relative'],
@@ -121,6 +121,9 @@ class FieldCompiler {
       $blankMode,
       ($type === 'formula') ? $result['compiled']['sql'] : NULL,
       ($type === 'formula') ? $result['compiled']['fields'] : NULL,
+      ($type === 'formula') ? $result['compiled']['params'] : NULL,
+      ($type === 'formula') ? $result['compiled']['options'] : NULL,
+      ($type === 'formula') ? $result['compiled']['runtime'] : NULL,
       ($type === 'rollup') ? $result['compiled']['definition'] : NULL,
       ($type === 'sql') ? $def['expression'] : NULL,
     ]));

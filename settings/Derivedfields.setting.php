@@ -119,6 +119,7 @@ return [
     'settings_pages' => ['derivedfields' => ['weight' => 80]],
   ],
   'derivedfields_allow_raw_sql' => [
+    'on_change' => ['Civi\\DerivedFields\\Registry::onRawSqlChange'],
     'group_name' => 'Derived Fields Preferences',
     'group' => 'derivedfields',
     'name' => 'derivedfields_allow_raw_sql',

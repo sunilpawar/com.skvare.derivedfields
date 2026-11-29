@@ -34,6 +34,34 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
    */
   private static $compiled = [];
 
+  /**
+   * IDs being deleted together by one API request (set by the Delete action),
+   * so a field and the fields that read it can be removed in one go.
+   *
+   * @var int[]
+   */
+  private static $deletingTogether = [];
+
+  /**
+   * Run a delete of several definitions as one batch.
+   *
+   * @param int[] $ids
+   * @param callable $delete
+   *
+   * @return mixed
+   *   Whatever $delete returns.
+   */
+  public static function deleteTogether(array $ids, callable $delete) {
+    $before = self::$deletingTogether;
+    self::$deletingTogether = array_merge($before, array_map('intval', $ids));
+    try {
+      return $delete();
+    }
+    finally {
+      self::$deletingTogether = $before;
+    }
+  }
+
   // ------------------------------------------------------- Option callbacks
 
   public static function entityOptions(): array {
@@ -88,7 +116,22 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
     if ($event->action === 'delete') {
       if ($event->id) {
         Registry::flush(FALSE);
-        self::$previous[$event->id] = Registry::get((int) $event->id);
+        $previous = Registry::get((int) $event->id);
+        // Deleting a field that others read would break them (their compiled
+        // SQL points at it). Allow it only when they go in the same request.
+        $users = array_diff(\Civi\DerivedFields\DependencyGraph::referencedBy((int) $event->id), self::$deletingTogether);
+        if ($previous && $users) {
+          $names = [];
+          foreach ($users as $userId) {
+            $user = Registry::get($userId);
+            $names[] = $user ? sprintf('"%s" (%s)', $user['label'], $user['name']) : "#$userId";
+          }
+          throw new CRM_Core_Exception(E::ts('Cannot delete "%1": it is used by %2. Delete those fields too (they can be selected together), or change them so they no longer use it.', [
+            1 => $previous['label'],
+            2 => implode(', ', $names),
+          ]), 0, ['used_by' => array_values($users)]);
+        }
+        self::$previous[$event->id] = $previous;
       }
       return;
     }
@@ -163,18 +206,14 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
       }
     }
 
-    // A virtual field's name must not collide with a real field.
-    if ($def['storage'] === 'virtual') {
+    // A name must not collide with a real field: formulas resolve derived
+    // names first, so {source} would silently read the derived field instead
+    // of the real one. Checked for every new field and every virtual save;
+    // stored fields saved before this rule stay editable.
+    if (!$existing || $def['storage'] === 'virtual') {
       $schema = new \Civi\DerivedFields\Api4Schema(FALSE, $id);
       if ($schema->getField($def['entity'], $def['name'])) {
         throw new CRM_Core_Exception(E::ts('%1 already has a field named "%2". Choose another machine name.', [1 => $def['entity'], 2 => $def['name']]));
-      }
-    }
-
-    // Adopting an existing custom field.
-    if ($def['storage'] === 'stored' && !empty($params['custom_field_id']) && (!$existing || (int) $params['custom_field_id'] !== (int) $existing['custom_field_id'])) {
-      if (!CustomFieldManager::isOwnedField((int) $params['custom_field_id'])) {
-        CustomFieldManager::validateAdoption((int) $params['custom_field_id'], $def['entity'], $def['return_type'] ?? Type::STRING, $id);
       }
     }
 
@@ -185,6 +224,11 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
       throw new CRM_Core_Exception($e->getMessage(), 0, ['formula_error' => $e->toArray()], $e);
     }
 
+    // Validate every target, including owned fields and inferred return types.
+    if ($def['storage'] === 'stored' && !empty($def['custom_field_id'])) {
+      CustomFieldManager::validateAdoption((int) $def['custom_field_id'], $def['entity'], $compiled['return_type'], $id);
+    }
+
     $params['entity'] = $def['entity'];
     $params['return_type'] = $compiled['return_type'];
     $params['compiled_sql'] = json_encode($compiled['compiled']);
@@ -193,9 +237,12 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
     if ($def['type'] === 'rollup') {
       // Save the normalized definition.
       $params['rollup_definition'] = $compiled['compiled']['definition'];
+      // Runtime metadata may contain local field IDs. Keep portable definitions
+      // separate from compiled SQL and regenerate metadata on every save.
+      unset($params['rollup_definition']['api_paths'], $params['rollup_definition']['compiled_expression']);
     }
     $isActive = (bool) ($def['is_active'] ?? TRUE);
-    if ($def['storage'] === 'stored' && $isActive && (!$existing || $existing['compiled_hash'] !== $compiled['hash'] || $existing['storage'] !== 'stored' || !$existing['is_active'])) {
+    if ($def['storage'] === 'stored' && $isActive && (!$existing || $existing['compiled_hash'] !== $compiled['hash'] || $existing['storage'] !== 'stored' || !$existing['is_active'] || (int) $existing['custom_field_id'] !== (int) ($def['custom_field_id'] ?? 0))) {
       $params['needs_recompute'] = 1;
     }
     self::$previous[$id ?: 'new'] = $existing;
@@ -257,6 +304,23 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
     // Stored definition changed: schedule a full recompute.
     if (!empty($def['needs_recompute']) && $def['storage'] === 'stored' && $def['is_active']) {
       RecomputeQueue::enqueue([$id => NULL], 'save');
+    }
+
+    if ($previous && $previous['storage'] !== $def['storage']) {
+      // References resolve to a custom-field path or a virtual API4 name.
+      // Refresh the whole downstream chain after the new path is available.
+      $dependents = [];
+      $pending = \Civi\DerivedFields\DependencyGraph::dependents($id);
+      while ($pending) {
+        $dependent = array_pop($pending);
+        if ($dependent !== $id && !isset($dependents[$dependent])) {
+          $dependents[$dependent] = TRUE;
+          $pending = array_merge($pending, \Civi\DerivedFields\DependencyGraph::dependents($dependent));
+        }
+      }
+      if ($dependents) {
+        \Civi\DerivedFields\DefinitionMigration::rebuild(array_keys($dependents));
+      }
     }
   }
 

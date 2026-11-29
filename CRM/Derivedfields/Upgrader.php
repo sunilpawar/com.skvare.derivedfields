@@ -8,6 +8,12 @@ use CRM_Derivedfields_ExtensionUtil as E;
  */
 class CRM_Derivedfields_Upgrader extends \CRM_Extension_Upgrader_Base {
 
+  /** Rebuild alpha1 hashes and missing rollup dependency metadata. */
+  public function upgrade_1001(): bool {
+    \Civi\DerivedFields\DefinitionMigration::rebuild();
+    return TRUE;
+  }
+
   /**
    * Remove the custom groups holding stored values, and the queue.
    *
@@ -28,6 +34,8 @@ class CRM_Derivedfields_Upgrader extends \CRM_Extension_Upgrader_Base {
     // deleteQueue() clears the items; the queue record itself goes too.
     \Civi::queue(\Civi\DerivedFields\Util::QUEUE_NAME, ['type' => 'Sql'])->deleteQueue();
     \Civi\Api4\Queue::delete(FALSE)->addWhere('name', '=', \Civi\DerivedFields\Util::QUEUE_NAME)->execute();
+    \Civi\DerivedFields\RecomputeQueue::failedQueue()->deleteQueue();
+    \Civi\Api4\Queue::delete(FALSE)->addWhere('name', '=', \Civi\DerivedFields\RecomputeQueue::FAILED_QUEUE)->execute();
   }
 
   /**

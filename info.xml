@@ -2,7 +2,7 @@
 <extension key="com.skvare.derivedfields" type="module">
   <file>derivedfields</file>
   <name>Derived Fields</name>
-  <description>Calculated fields for CiviCRM: spreadsheet-style formula fields and rollup summary fields on contacts, contributions, memberships, participants, activities and cases. Values are computed on read (virtual) or written to read-only custom fields (stored), from one safe compiler: no user-written SQL.</description>
+  <description>Calculated fields for CiviCRM: spreadsheet-style formula fields and rollup summary fields on contacts, contributions, memberships, participants, activities and cases. Values are computed on read (virtual) or written to read-only custom fields (stored), with no SQL required.</description>
   <license>AGPL-3.0</license>
   <authors>
     <author>
@@ -17,8 +17,8 @@
     <url desc="Support">https://github.com/skvare/com.skvare.derivedfields/issues</url>
     <url desc="Licensing">https://www.gnu.org/licenses/agpl-3.0.html</url>
   </urls>
-  <releaseDate>2026-11-28</releaseDate>
-  <version>1.0.0-alpha1</version>
+  <releaseDate>2026-11-29</releaseDate>
+  <version>1.0.0-alpha2</version>
   <develStage>alpha</develStage>
   <compatibility>
     <ver>6.0</ver>

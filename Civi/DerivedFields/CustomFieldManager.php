@@ -70,7 +70,13 @@ class CustomFieldManager {
       throw new \CRM_Core_Exception(E::ts('Custom field "%1" holds multiple values and cannot store a derived value.', [1 => $field['label']]));
     }
     $fieldType = Util::typeFromCustomField($field);
-    if (!Formula\Type::isAssignable($returnType, $fieldType)) {
+    $current = $selfId ? Registry::get($selfId) : NULL;
+    // sync() recreates this definition's own column when its type changes.
+    // Adopted fields (and a new target on an existing definition) must fit.
+    $canRetype = $current && $current['storage'] === 'stored'
+      && $current['custom_field_id'] === $customFieldId
+      && Util::isOwnedGroupName($field['custom_group_id.name']);
+    if (!$canRetype && !Formula\Type::isAssignable($returnType, $fieldType)) {
       throw new \CRM_Core_Exception(E::ts('Custom field "%1" holds %2 values; this field returns %3.', [1 => $field['label'], 2 => $fieldType, 3 => $returnType]));
     }
     foreach (Registry::all() as $def) {

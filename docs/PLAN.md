@@ -23,14 +23,14 @@ Derived Fields lets admins define calculated fields on any CiviCRM entity using 
 
 - Formula fields on Contact, Contribution, Membership, Participant, Activity and Case, referencing the same record and its parents.
 - Rollup fields that aggregate child records onto a parent, covering every default statistic that Synopsis and SumFields ship.
-- Safe by construction: formulas parse to an AST, functions are whitelisted, literals are bound. No user-written SQL in the default permission set.
+- Safe by construction: formulas parse to an AST, functions are whitelisted, literals are escaped and quoted. No user-written SQL in the default permission set.
 - Results usable everywhere: SearchKit, smart groups, legacy reports, tokens, CiviRules, exports.
 - Portable configuration via JSON export and import, without site-specific IDs.
 
 **Non-goals for v1**
 
 - Formulas that write to other records (that is automation; CiviRules covers it).
-- Child-to-parent traversal inside formulas; aggregation is the rollup type's job.
+- Parent-to-child aggregation inside formulas; aggregation is the rollup type's job.
 - Live in-form evaluation in Afform (planned for phase 4).
 - APIv3 support beyond a thin compatibility shim.
 
@@ -105,15 +105,21 @@ The filters use API4 where-clause syntax, so the rollup builder can reuse Search
 
 One compiler pipeline feeds two outputs: an API4 field spec for virtual fields, and an UPDATE statement for stored fields.
 
-&#91;embedded content: compiler pipeline · virtual and stored outputs\]
+```mermaid
+flowchart LR
+  Definition[Formula or rollup definition] --> Compiler[Parse, resolve and compile]
+  Compiler --> Metadata[Dependencies and SQL template]
+  Metadata --> Virtual[APIv4 virtual field]
+  Metadata --> Stored[Batch recompute into custom field]
+```
 
-Both modes run the same compiled SQL, so a formula returns identical values whether it is read live or stored.
+Both modes share compiled calculation logic. Stored values additionally undergo column-type conversion (including Money rounding, date conversion and text truncation).
 
 **Components**
 
 1. **Parser.** A hand-written lexer and Pratt parser turns formula text into an AST. Errors carry the line and column, for inline display in the editor.
 2. **Resolver.** Resolves each `{reference}` against API4 `getFields`, builds the join path, infers types, and enforces the depth, join and function limits.
-3. **Compiler.** Walks the AST and emits a SQL fragment, bound parameters and a join list. A per-function dialect table maps `DAYS_BETWEEN` to `DATEDIFF`, and so on.
+3. **Compiler.** Walks the AST and emits a SQL fragment, escaped literal values and a join list. A per-function dialect table maps `DAYS_BETWEEN` to `DATEDIFF`, and so on.
 4. **Dependency graph.** Records which source fields each formula reads, in both directions. It is used for cycle detection at save, topological ordering, and the post-hook reverse lookup.
 5. **Virtual registrar.** A SpecProvider service, tagged `spec_provider`, adds each active virtual field with a `sqlRenderer` that returns the compiled fragment.
 6. **Stored writer.** Owns one read-only custom group per entity (`is_view = 1` on every field). It recomputes through set-based `UPDATE … JOIN`, never per-row PHP.
@@ -158,9 +164,9 @@ The compiler flags a field as **time-relative** automatically when its AST conta
 
 ## Security and permissions
 
-No admin-written text ever reaches MySQL as SQL. That is the main difference from Synopsis, whose README warns that its unfiltered SQL can break a site.
+The formula and rollup types do not accept arbitrary SQL. The optional raw-SQL type is a separately permissioned exception. That is the main difference from Synopsis, whose README warns that its unfiltered SQL can break a site.
 
-- **Compile, don't concatenate.** The compiler emits only SQL from its own dialect table. Every literal becomes a bound parameter, and identifiers come from the resolver, never from user text.
+- **Compile, don't concatenate.** The compiler emits only SQL from its own dialect table. Every literal is escaped and quoted by the renderer, and identifiers come from the resolver, never from user text.
 - **Whitelist.** Unknown functions and unknown fields fail at save, with an error message naming them.
 - **Field access.** The resolver checks the saving admin's API4 field permissions. Virtual fields also run the viewer's ACL joins, so a formula cannot surface a parent field the viewer couldn't otherwise see.
 - **Financial ACLs.** When financial ACLs are on, rollups over Contribution respect financial type permissions for virtual fields. Stored rollups document that they aggregate across all types; hiding the field via custom-group ACL is the control.
@@ -192,13 +198,13 @@ The admin UI is built with SearchKit and Afform, so it matches modern CiviCRM sc
 Derived Fields runs alongside Synopsis and SumFields without conflict, and offers a one-way migration for sites that want to switch.
 
 - **Coexist:** their output fields are ordinary custom fields, so derived field formulas can reference them like any other field.
-- **Ship the same defaults:** a starter JSON pack reproduces Synopsis's 24 default contact statistics as declarative rollups. These include lifetime and 12-month totals; fiscal-year totals, deductible totals and counts; first, last and largest gift amount, date and campaign; averages; and last membership payment.
+- **Ship the same defaults:** a starter JSON pack provides 24 contact statistics similar to Synopsis as declarative rollups. These include lifetime and 12-month totals; fiscal-year totals, deductible totals and counts; first, last and largest gift amount, date and campaign; averages; and last membership payment.
 - **Migrate:** an import wizard reads a Synopsis JSON export. Each query that matches a known default becomes a declarative rollup, and the wizard adopts the existing custom field so smart groups survive. Unrecognized queries are listed for manual conversion, or for the raw-SQL type if enabled.
 - **Upstream option:** contributing the rollup builder to Synopsis (maintained by iXiam) stays open. Make that decision after phase 2, once the rollup code is proven.
 
 ## Roadmap
 
-&#91;embedded content: roadmap · 4 phases, 3 gates\]
+Planned phases: (1) compiler and validation; (2) stored values and dependency tracking; (3) administration, migration and release validation; (4) live Afform evaluation. Gates require compiler tests, integration tests, and production-scale validation respectively.
 
 Each gate must pass before the next phase starts. Phases 1–3 make up v1.0; phase 4 begins only once v1.0 is running in production. Durations are left open until the team and the pilot client are confirmed.
 
@@ -207,8 +213,8 @@ Each gate must pass before the next phase starts. Phases 1–3 make up v1.0; pha
 The compiler is the riskiest component, so it gets the densest tests. Everything above it is tested through API4.
 
 - **Parser and compiler unit tests** (PHPUnit, headless): a golden-file suite of formula → AST → SQL, with at least 200 cases, covering precedence, nesting, null handling and every function.
-- **Injection tests:** hostile literals and identifiers (quotes, comments, `; DROP`, Unicode look-alikes) must either compile to bound parameters or fail at the resolver.
-- **Equivalence tests:** for each starter-pack rollup, compare against a hand-written reference query on a seeded dataset. The same formula in virtual and stored mode must return identical values.
+- **Injection tests:** hostile literals and identifiers (quotes, comments, `; DROP`, Unicode look-alikes) must either compile to escaped literal values or fail at the resolver.
+- **Equivalence tests:** for each starter-pack rollup, compare against a hand-written reference query on a seeded dataset. Compare virtual and stored results after accounting for documented storage conversions.
 - **E2E (API4):** create a contribution, a refund, a soft credit and a merge, then assert the stored fields update after `postCommit`. Also assert the cron job catches time-relative drift.
 - **Performance benchmark:** a 500,000-contact, 3-million-contribution fixture on Upsun staging. Target full recompute of the starter pack under 10 minutes, and on-change latency under 200 ms per record.
 - **CI matrix:** the current CiviCRM ESR and current stable, MySQL 8.0 and MariaDB 10.6, PHP 8.1 and 8.3, on Drupal and WordPress builds via buildkit.
@@ -220,7 +226,7 @@ The compiler is the riskiest component, so it gets the densest tests. Everything
 | API4 `sqlRenderer` contract changes between core releases | Virtual fields break on upgrade | Wrap behind one adapter class; CI against core master weekly |
 | Recompute storms during large imports | Slow imports, lock contention | The `derivedfields.defer` flag, batch size limits, queue deduplication |
 | Stored rollups bypass financial-type ACLs | Staff see totals they shouldn't | Document it clearly; custom-group ACL on the output group; virtual mode for ACL-sensitive fields |
-| Timezone mismatch in `TODAY()` between PHP and MySQL | Off-by-one-day values near midnight | Pass the site date as a bound parameter, never `CURDATE()` |
+| Timezone mismatch in `TODAY()` between PHP and MySQL | Off-by-one-day values near midnight | Render the site date as an escaped literal, never `CURDATE()` |
 | Scope creep toward a general rules engine | Delay | Non-goals are fixed for v1; validation rules become a sibling extension sharing the parser |
 
 **Open questions**
@@ -239,7 +245,7 @@ What this first build of `com.skvare.derivedfields` covers, against the plan abo
 | --- | --- | --- |
 | Parser (lexer + Pratt parser, line/column errors) | Done | `Civi/DerivedFields/Formula/Lexer.php`, `Parser.php` |
 | Resolver (API4 paths, custom fields, 5 levels, 10 joins, field permissions) | Done | `Resolver.php`, `Api4Schema.php` |
-| Compiler + dialect table, bound literals, runtime `TODAY()`/`NOW()` | Done | `Compiler.php`, `FunctionRegistry.php`, `SqlTemplate.php`; all 39 v1 functions |
+| Compiler + dialect table, escaped literals, runtime `TODAY()`/`NOW()` | Done | `Compiler.php`, `FunctionRegistry.php`, `SqlTemplate.php`; all 39 v1 functions |
 | Blank handling per field | Done | `blank_mode`: propagate / zero |
 | Dependency graph: cycles, topological order, reverse lookup | Done | `DependencyGraph.php`, `civicrm_derived_field_dependency` |
 | Virtual registrar (SpecProvider + `sqlRenderer`) | Done | `SpecProvider.php`, `SqlRenderer.php`; renders through `Api4SelectQuery`, so joins and viewer ACLs come from API4 |
@@ -257,10 +263,25 @@ What this first build of `com.skvare.derivedfields` covers, against the plan abo
 | Rollup builder | Done | Simple condition editor plus JSON mode for AND/OR groups (SearchKit's clause widget is internal to the SearchKit admin app) |
 | Import / export by `name`, IDs stripped | Done | Tools page and API |
 | Adopt existing custom field | Done | Editor and `custom_field_id` on create |
-| Starter pack: Synopsis's 24 default contact statistics | Done | `starter/synopsis-defaults.json` (membership payments matched by the "Member Dues" financial type, since APIv4 has no MembershipPayment entity) |
+| Starter pack: 24 contact giving statistics similar to Synopsis | Done | `starter/synopsis-defaults.json` (membership payments matched by the "Member Dues" financial type, since APIv4 has no MembershipPayment entity) |
 | Synopsis JSON migration wizard | Not yet | Needs Synopsis's export format; adopt-existing-field is in place for it |
-| Tests: golden suite ≥ 200 cases, injection, equivalence, E2E | Done | 269 golden cases; `tests/bin/run-formula-tests.php` runs without PHPUnit. E2E suite written for buildkit, not yet run in CI |
+| Tests: golden suite ≥ 200 cases, injection, equivalence, E2E | Partial | 269 golden cases; `tests/bin/run-formula-tests.php` runs without PHPUnit. E2E suite written for buildkit, not yet run in CI |
 | Performance benchmark (500k contacts / 3M contributions) | Not yet | Local check: 24 starter fields over 22,773 contacts recompute in 8 s |
 | Afform live evaluation (phase 4) | Not started | Out of scope for v1 |
 
 Deviations from the plan text: the run table's `trigger` column is `run_trigger` (`TRIGGER` is a reserved word in MySQL), and `civicrm_derived_field` carries extra bookkeeping columns (`description`, `is_time_relative`, `needs_recompute`, `last_run_*`, `last_full_run_date`, created/modified dates) that the field list and scheduler use.
+
+## Alpha2 implementation update
+
+- Raw-SQL previews require the dedicated permission; disabling raw SQL removes virtual SQL fields from discovery and skips SQL definitions during scheduled and queued recomputes.
+- Stored preview values use permission-checked APIv4. Value explanations apply parent and child permissions.
+- Formula hashes include constants, option mappings and runtime placeholders. Rollup metadata preserves derived dependencies and resolves stored references.
+- Queue failures receive bounded retries; exhausted jobs remain available for manual retry. Dependents are blocked after an upstream failure in the same run.
+- Custom-field targets are checked for entity and exclusive ownership. Adopted targets must have a compatible type; a definition's own extension-managed custom field can be recreated for a new result type.
+- COUNT DISTINCT and formula-valued rollups support calculations such as distinct giving years.
+- Explain this value shows formula inputs or paginated rollup source records, preserving filter literals containing DAO placeholder-like text. Test comparisons account for numeric formatting without equating blanks or text with numbers.
+- Upgrade 1001 rebuilds active formula/rollup metadata without replacing custom fields. Broken definitions are logged and skipped without rolling back independent definitions.
+- Switching storage modes rebuilds downstream formula and rollup references and queues stored dependents.
+- A field that other definitions read (enabled or disabled) cannot be deleted on its own; deleting it together with its readers in one request works, dependents first.
+- New fields (stored or virtual) cannot reuse a real field's name, which formulas would otherwise resolve to the derived field.
+- Standalone failure-injection tests and development-site regression tests supplement the compiler suite. Complete starter-pack reference-query equivalence, the headless E2E suite in CI, and the large-data benchmark remain release work.

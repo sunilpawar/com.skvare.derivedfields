@@ -41,15 +41,24 @@
       }
 
       function loadQueue() {
-        crmApi4('QueueItem', 'get', {
-          select: ['row_count'],
-          where: [['queue_name', '=', 'derivedfields_recompute']]
-        }).then(function(result) {
-          ctrl.queueCount = (result.countMatched !== undefined) ? result.countMatched : result.count;
+        crmApi4('DerivedField', 'queueStatus', {}).then(function(result) {
+          ctrl.queueCount = result[0].pending;
+          ctrl.failedCount = result[0].failed;
         }, function() {
           ctrl.queueCount = null;
         });
       }
+
+      ctrl.retryFailed = function() {
+        ctrl.retrying = true;
+        crmStatus({start: ts('Queuing retries...'), success: ts('Retries queued')},
+          crmApi4('DerivedField', 'retryFailed', {})
+        ).then(function() {
+          loadQueue();
+        }).finally(function() {
+          ctrl.retrying = false;
+        });
+      };
 
       ctrl.selectAll = function(value) {
         _.each(ctrl.fields, function(f) {

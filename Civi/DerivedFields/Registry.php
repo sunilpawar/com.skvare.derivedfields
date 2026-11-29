@@ -67,6 +67,16 @@ class Registry {
     return self::all()[$id] ?? NULL;
   }
 
+  /** Whether a definition is enabled for discovery and recomputation. */
+  public static function isAvailable(array $def): bool {
+    return $def['is_active'] && ($def['type'] !== 'sql' || \Civi::settings()->get('derivedfields_allow_raw_sql'));
+  }
+
+  /** Setting callback: cached API4 specs must follow the raw SQL switch. */
+  public static function onRawSqlChange(): void {
+    self::flush();
+  }
+
   /**
    * Active definitions for an entity.
    *
@@ -77,14 +87,14 @@ class Registry {
   public static function forEntity(string $entity, ?string $storage = NULL): array {
     $entity = Util::normalizeEntity($entity);
     return array_filter(self::all(), function ($def) use ($entity, $storage) {
-      return $def['is_active'] && $def['entity'] === $entity && ($storage === NULL || $def['storage'] === $storage);
+      return self::isAvailable($def) && $def['entity'] === $entity && ($storage === NULL || $def['storage'] === $storage);
     });
   }
 
   public static function getByName(string $entity, string $name, bool $activeOnly = TRUE): ?array {
     $entity = Util::normalizeEntity($entity);
     foreach (self::all() as $def) {
-      if ($def['entity'] === $entity && $def['name'] === $name && (!$activeOnly || $def['is_active'])) {
+      if ($def['entity'] === $entity && $def['name'] === $name && (!$activeOnly || self::isAvailable($def))) {
         return $def;
       }
     }
@@ -95,7 +105,7 @@ class Registry {
    * Active stored definitions.
    */
   public static function stored(): array {
-    return array_filter(self::all(), fn($def) => $def['is_active'] && $def['storage'] === 'stored' && !empty($def['table_name']));
+    return array_filter(self::all(), fn($def) => self::isAvailable($def) && $def['storage'] === 'stored' && !empty($def['table_name']));
   }
 
   /**

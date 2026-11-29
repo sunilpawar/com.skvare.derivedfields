@@ -65,6 +65,9 @@ class SqlRenderer {
           return Rollup::render($rollup, $key, (bool) $query->getCheckPermissions(), $def['blank_mode'] ?? 'propagate', $def['return_type'] ?? NULL);
 
         case 'sql':
+          if (!\Civi::settings()->get('derivedfields_allow_raw_sql')) {
+            throw new \CRM_Core_Exception('Raw SQL fields are disabled.');
+          }
           // Raw SQL (restricted). The only substitution is [id], the key of
           // the row being computed.
           $key = self::fieldSql($query, $prefix . 'id');
