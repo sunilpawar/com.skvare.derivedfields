@@ -6,7 +6,7 @@ All three extensions put calculated values, such as "total lifetime giving" or "
 - **[Synopsis](https://civicrm.org/extensions/synopsis)** lets an administrator write a MySQL query per field. It ships 24 default contact statistics, and an hourly scheduled job recalculates them.
 - **Derived Fields** (this extension) lets an administrator define fields with a spreadsheet-style formula language or a rollup builder, on contacts and on other records. Each field can be computed when read (virtual) or stored in a custom field.
 
-Facts about the other two come from their published documentation and, for Summary Fields, from its source code (version 5.0.3), checked in November 2026. See [Sources](#sources).
+Facts about the other two come from their published documentation and their source code (Summary Fields 5.0.3, Synopsis 1.5.2), checked in November 2026. See [Sources](#sources).
 
 ## At a glance
 
@@ -20,7 +20,7 @@ Facts about the other two come from their published documentation and, for Summa
 | **Storage** | Virtual (computed when read) or stored (read-only custom field), chosen per field | Stored custom fields | Stored custom fields |
 | **When values update** | After each change is committed (small batches immediately, large ones queued), time-relative fields hourly, everything daily, plus on demand | Immediately via MySQL triggers (default) or on the cron run; hourly job applies configuration changes and fiscal-year rollover | Hourly scheduled job; manual refresh per contact (button or API) |
 | **Who can create a field that runs SQL** | Nobody by default: formulas compile to SQL from a fixed dialect; raw SQL is an opt-in setting plus a separate permission | Developers only (code) | Any administrator of the settings page |
-| **Checking a definition** | Live validation with line/column errors, test against records, EXPLAIN, dry run, run log | None in the UI | `debug_only=1` API option prints the queries |
+| **Checking a definition** | Live validation with line/column errors, test against records, EXPLAIN, dry run, run log | None in the UI | EXPLAIN on save (an invalid query is still saved, with a warning); `debug_only=1` API option prints the queries |
 | **Export / import** | JSON keyed by machine name, IDs stripped; starter packs | Not provided (configuration is the list of ticked fields) | JSON export/import, site-specific IDs stripped; Spanish and Catalan configurations |
 | **Reuse an existing custom field** | Yes ("adopt", keeps smart groups working) | No | Yes ("Existing field") |
 | **Contact merge** | Recomputes the survivor; hidden from the merge screen and from batch-merge conflicts | Removed from batch-merge conflicts | Experimental option to hide from the merge screen |
@@ -78,6 +78,66 @@ Derived Fields includes:
 
 Synopsis also exports and imports JSON, and its debug mode prints the SQL. Summary Fields has neither.
 
+## Synopsis and Derived Fields under the hood
+
+Both extensions write per-contact statistics into custom fields with set-based SQL, and both calculate a contact's statistic with one subquery per contact. The main difference is what each one knows about a field:
+- A Synopsis field is SQL text, so Synopsis can't tell which tables it reads. It has to recalculate every contact on a schedule.
+- A Derived Fields field is a structured definition, so Derived Fields knows what each field depends on. It can recalculate only the records a change affects.
+
+### Field definitions
+
+Synopsis stores each field as a MySQL subquery. Placeholders such as `{contact_id}` and `{financial_types}` are replaced by text substitution before it runs:
+
+```sql
+SELECT COALESCE(SUM(t1.total_amount),0) FROM civicrm_contribution t1
+WHERE t1.contact_id = {contact_id} AND t1.contribution_status_id = 1
+  AND t1.is_test = 0 AND t1.financial_type_id IN ({financial_types})
+```
+
+In Derived Fields the same field is a rollup definition:
+- child records: `Contribution`, linked by `contact_id`
+- aggregate: `SUM` of `total_amount`
+- filters: `contribution_status_id:name = Completed` and `is_test = false`
+
+Formulas are parsed into a syntax tree and type-checked. The SQL is generated through APIv4, so field names, custom fields, option names and joins come from CiviCRM's metadata, and status IDs aren't hard-coded.
+
+### When values are recalculated
+
+| | Synopsis | Derived Fields |
+|---|---|---|
+| A contribution, membership or other record changes | Nothing happens. Synopsis has no hooks on record changes | Hooks (`pre`, `postCommit`, `custom`, `merge`) record the change. A dependency graph maps it to the affected fields and records, which are recalculated after the transaction commits: up to 200 values at the end of the request, the rest queued |
+| Scheduled job | Every contact and every field, every hour | Drains the queue, refreshes time-relative fields hourly and every field daily |
+| On demand | One contact (button on the contact's Synopsis tab, or API), or all contacts | One or more fields, for all records or listed IDs, with an optional dry run |
+
+### How the SQL runs
+
+| | Synopsis | Derived Fields |
+|---|---|---|
+| Calculation | One statement for all fields and all contacts, `SELECT c.id, (field 1), …, (field N) FROM civicrm_contact c`, into a temporary table | One field at a time, in batches of 5,000 IDs (`derivedfields_batch_size`), each into its own temporary table |
+| Write | One `INSERT … ON DUPLICATE KEY UPDATE` covering every contact | `UPDATE` of the rows whose value changed, then `INSERT` of missing rows |
+| Records per run | All contacts | The records that changed, except in scheduled full passes |
+| If a run fails or is killed | The whole run is lost; the previous values stay | At most the current batch is lost; earlier batches are already written |
+| Record of runs | Time of the last run | A run log per field (records, rows changed, errors) and a status on each field |
+
+### Fields that use other fields
+
+Synopsis calculates every field in one SELECT, so a query that reads another Synopsis field gets that field's value from the previous run. Derived Fields orders fields by their dependencies. A formula such as `{lifetime_total} / {gift_count}` is calculated after the rollups it reads, and when a value changes, the fields that use it are recalculated too.
+
+### Checking definitions
+
+Synopsis runs `EXPLAIN` on each query when the configuration is saved. That catches SQL errors, but an invalid query is still saved, with a warning. Queries run with the full rights of CiviCRM's database user, and anyone with the "administer Synopsis" permission can change them. For what Derived Fields checks, see [Safety](#5-safety).
+
+### On large databases
+
+Synopsis costs the same every hour, whether or not anything changed: one pass over every contact for every field. With a million contacts, it rereads every contact's records each hour, and new values appear up to an hour later.
+
+Derived Fields only touches the contacts whose records changed, so its ongoing cost grows with the number of changes rather than the number of contacts. In this release, though, its scheduled full passes are less efficient than Synopsis's:
+
+- **Date-window fields get a full pass every hour.** These are fields such as "last 12 months" or "this fiscal year"; 10 of the 24 fields in the giving pack have one. Windows go by date, so their values can only change once a day, or once a year for fiscal- and calendar-year windows. On large sites, set **Time-relative recompute interval** to 24 hours. Rolling windows then move forward up to a day late, and fields that use `TODAY()`, `NOW()` or `AGE()` follow the same interval.
+- **Full passes run one field at a time.** A full recompute of 24 contact fields reads the contact table 24 times, where Synopsis reads it once. At a million contacts that is 24 × 200 batches.
+- **The cron time limit is checked between fields, not between batches.** A field's full pass always runs to the end, so one cron run can take longer than its limit, and a killed pass restarts that field from the beginning.
+- **Each change runs about eight small queries per affected stored field**: temporary table, update, insert and run log. They run after the commit, so the original transaction doesn't get longer. Still, a contribution that affects 24 fields runs about 190 queries.
+
 ## Where the others are the better choice
 
 Being honest about the trade-offs:
@@ -86,6 +146,7 @@ Being honest about the trade-offs:
 - **Choose Synopsis** if you need statistics that need custom SQL, such as giving by related contacts or calculations that span several unrelated tables, and you have someone comfortable writing and maintaining MySQL. Its "Selector" data type also shows option labels (e.g. the campaign name) where Derived Fields stores the ID.
 - **Current gaps in Derived Fields:**
   - It is alpha and hasn't yet been benchmarked on very large databases.
+  - On large databases its scheduled full recomputes do more work than they need to. See [On large databases](#on-large-databases).
   - It can't aggregate across relationships (e.g. "giving by household members") without the raw-SQL type.
   - Stored rollups of option fields store the ID, not the label.
 
@@ -134,5 +195,5 @@ On **adopting** the old custom fields instead: Derived Fields can take over an e
 
 - Summary Fields: source code and README of `net.ourpowerbase.sumfields` 5.0.3 (field definitions in `custom.php`, triggers in `sumfields.php`, settings in `settings/sumfields.setting.php`); project page https://github.com/progressivetech/net.ourpowerbase.sumfields
 - Joinery's More Summary Fields: README of `com.joineryhq.jsumfields` 1.3.0; https://github.com/twomice/com.joineryhq.jsumfields
-- Synopsis: extension page and README at https://civicrm.org/extensions/synopsis (consult the project page for current release information); repository https://lab.civicrm.org/extensions/synopsis
+- Synopsis: extension page and README at https://civicrm.org/extensions/synopsis (consult the project page for current release information); source code of version 1.5.2 at https://lab.civicrm.org/extensions/synopsis (calculation and storage in `CRM/Synopsis/BAO/Synopsis.php`, hooks in `synopsis.php`, hourly job in `CRM/Synopsis/Upgrader.php`, default queries in `resources/configuration/`)
 - Derived Fields: this repository; see [README.md](../README.md) and [PLAN.md](PLAN.md)

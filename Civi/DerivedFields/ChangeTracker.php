@@ -48,6 +48,15 @@ class ChangeTracker {
    */
   private static $flushing = FALSE;
 
+  /**
+   * 'queue' while an import runs in this process and the
+   * derivedfields_import_mode setting says to leave its work to the
+   * scheduled job; NULL otherwise.
+   *
+   * @var string|null
+   */
+  private static $importMode = NULL;
+
   public static function isDeferred(): bool {
     return !empty(\Civi::$statics['derivedfields.defer']) || (bool) \Civi::settings()->get('derivedfields_defer');
   }
@@ -57,6 +66,73 @@ class ChangeTracker {
    */
   public static function defer(bool $defer = TRUE): void {
     \Civi::$statics['derivedfields.defer'] = $defer;
+  }
+
+  // ---------------------------------------------------------------- Imports
+
+  /**
+   * Treat changes from now on as part of an import, handled as the
+   * derivedfields_import_mode setting says. CiviCRM's own imports do this
+   * for every batch (see onQueueTaskStart()). Custom import code can call
+   * it too, and must call endImport() when done.
+   */
+  public static function beginImport(): void {
+    self::$importMode = (\Civi::settings()->get('derivedfields_import_mode') === 'immediate') ? NULL : 'queue';
+  }
+
+  /**
+   * End of an import, or of one import batch: hand what it changed to the
+   * recompute queue, then go back to the usual handling.
+   */
+  public static function endImport(): void {
+    if (self::$importMode === NULL) {
+      return;
+    }
+    try {
+      self::flush(TRUE);
+    }
+    catch (\Throwable $e) {
+      // Never fail the import over this; the scheduled full recompute catches up.
+      \Civi::log('derivedfields')->error('Derived fields: could not queue import changes: {message}', ['message' => $e->getMessage()]);
+    }
+    finally {
+      self::$importMode = NULL;
+    }
+  }
+
+  public static function isImporting(): bool {
+    return self::$importMode !== NULL;
+  }
+
+  /**
+   * civi.queue.runTask.start: a batch of a CiviCRM import is starting.
+   */
+  public static function onQueueTaskStart($event): void {
+    if (self::isImportTask($event->task ?? NULL)) {
+      self::beginImport();
+    }
+  }
+
+  /**
+   * civi.queue.runTask.finally: the batch finished (or failed).
+   */
+  public static function onQueueTaskFinally($event): void {
+    if (self::isImportTask($event->task ?? NULL)) {
+      self::endImport();
+    }
+  }
+
+  /**
+   * Whether a queue task is a batch of a CiviCRM import. Every import type
+   * (contacts, contributions, memberships, participants, activities, custom
+   * data) runs as CRM_Import_Parser subclass::runJob tasks.
+   */
+  public static function isImportTask($task): bool {
+    if (!($task instanceof \CRM_Queue_Task) || !is_array($task->callback) || count($task->callback) !== 2) {
+      return FALSE;
+    }
+    [$class, $method] = array_values($task->callback);
+    return $method === 'runJob' && is_string($class) && is_a($class, \CRM_Import_Parser::class, TRUE);
   }
 
   /**
@@ -238,7 +314,7 @@ class ChangeTracker {
         $total += ($ids === NULL) ? PHP_INT_MAX / 2 : count($ids);
       }
       $inlineLimit = (int) (\Civi::settings()->get('derivedfields_inline_limit') ?? 200);
-      if ($forceQueue || $total > $inlineLimit) {
+      if ($forceQueue || self::$importMode === 'queue' || $total > $inlineLimit) {
         RecomputeQueue::enqueue($work, 'change');
       }
       else {

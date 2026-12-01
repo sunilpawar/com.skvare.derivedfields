@@ -52,7 +52,11 @@ class RegressionTest extends TestCase {
     ]);
     while ($items->fetch()) {
       $data = unserialize($items->data, ['allowed_classes' => FALSE]);
-      if (is_array($data) && in_array((int) ($data['field_id'] ?? 0), $this->fields, TRUE)) {
+      // Work for our fields, or work that only names our (deleted) contacts.
+      $onlyOurContacts = is_array($data) && !empty($data['ids']) && $this->contacts
+        && (Registry::get((int) ($data['field_id'] ?? 0))['entity'] ?? NULL) === 'Contact'
+        && !array_diff(array_map('intval', $data['ids']), $this->contacts);
+      if (is_array($data) && (in_array((int) ($data['field_id'] ?? 0), $this->fields, TRUE) || $onlyOurContacts)) {
         \CRM_Core_DAO::executeQuery('DELETE FROM civicrm_queue_item WHERE id = %1', [1 => [$items->id, 'Integer']]);
       }
     }
@@ -447,6 +451,136 @@ class RegressionTest extends TestCase {
     $export = DerivedField::export(FALSE)->setIds([$target['id']])->execute()->first()['fields'][0];
     $this->assertArrayNotHasKey('api_paths', $export['rollup_definition']);
     $this->assertArrayNotHasKey('compiled_expression', $export['rollup_definition']);
+  }
+
+  public function testImportBatchQueuesInsteadOfRecomputing(): void {
+    $contact = $this->contact();
+    $total = $this->field('import_total', ['type' => 'rollup', 'storage' => 'stored', 'return_type' => 'Money', 'rollup_definition' => [
+      'child' => 'Contribution', 'link' => 'contact_id', 'aggregate' => 'SUM', 'field' => 'total_amount',
+    ]]);
+    $importTask = new \CRM_Queue_Task([\CRM_Import_Parser::class, 'runJob'], []);
+    $otherTask = new \CRM_Queue_Task(['CRM_Utils_String', 'munge'], []);
+    $this->assertTrue(ChangeTracker::isImportTask($importTask));
+    $this->assertFalse(ChangeTracker::isImportTask($otherTask));
+
+    $previous = \Civi::settings()->get('derivedfields_import_mode');
+    $explicit = \Civi::settings()->hasExplicit('derivedfields_import_mode');
+    // The events CRM_Queue_Task::run() fires around every import batch.
+    // Other listeners read the context's queue; an in-memory one is enough.
+    $taskCtx = new \CRM_Queue_TaskContext();
+    $taskCtx->queue = new \CRM_Queue_Queue_Memory(['name' => $this->prefix . '_import']);
+    $start = function ($task) use ($taskCtx) {
+      \Civi::dispatcher()->dispatch('civi.queue.runTask.start', \Civi\Core\Event\GenericHookEvent::create(['task' => $task, 'taskCtx' => $taskCtx]));
+    };
+    $finally = function ($task) use ($taskCtx) {
+      \Civi::dispatcher()->dispatch('civi.queue.runTask.finally', \Civi\Core\Event\GenericHookEvent::create(['task' => $task, 'taskCtx' => $taskCtx]));
+    };
+    // prepare() defers on-change work; imports need it on.
+    ChangeTracker::defer(FALSE);
+    ChangeTracker::reset();
+    try {
+      \Civi::settings()->set('derivedfields_import_mode', 'immediate');
+      $start($importTask);
+      $this->assertFalse(ChangeTracker::isImporting(), 'Immediate mode handles imports like any edit');
+      $finally($importTask);
+
+      $start($otherTask);
+      $this->assertFalse(ChangeTracker::isImporting(), 'Other queue tasks are not imports');
+      $finally($otherTask);
+
+      \Civi::settings()->set('derivedfields_import_mode', 'queue');
+      $start($importTask);
+      $this->assertTrue(ChangeTracker::isImporting());
+      $this->gift($contact, 40, '2025-06-01');
+      $finally($importTask);
+      $this->assertFalse(ChangeTracker::isImporting());
+    }
+    finally {
+      $this->restoreSetting('derivedfields_import_mode', $explicit, $previous);
+      ChangeTracker::defer(TRUE);
+      ChangeTracker::reset();
+    }
+
+    // Nothing recomputed during the import batch...
+    $inline = \CRM_Core_DAO::singleValueQuery("SELECT COUNT(*) FROM civicrm_derived_field_run WHERE derived_field_id = %1 AND run_trigger = 'change'", [
+      1 => [$total['id'], 'Integer'],
+    ]);
+    $this->assertEquals(0, $inline);
+    $row = Contact::get(FALSE)->addSelect($total['api_name'])->addWhere('id', '=', $contact)->execute()->first();
+    $this->assertSame(NULL, $row[$total['api_name']]);
+
+    // ...the contact was queued for the scheduled job instead.
+    $queued = [];
+    $items = \CRM_Core_DAO::executeQuery('SELECT data FROM civicrm_queue_item WHERE queue_name = %1', [1 => [\Civi\DerivedFields\Util::QUEUE_NAME, 'String']]);
+    while ($items->fetch()) {
+      $data = unserialize($items->data, ['allowed_classes' => FALSE]);
+      if (is_array($data) && (int) $data['field_id'] === $total['id'] && is_array($data['ids'])) {
+        $queued = array_merge($queued, $data['ids']);
+      }
+    }
+    $this->assertSame([$contact], array_values(array_unique(array_map('intval', $queued))));
+
+    // Running the queued work gives the right value.
+    \Civi\DerivedFields\Recomputer::run([$total['id'] => $queued], 'queue');
+    $row = Contact::get(FALSE)->addSelect($total['api_name'])->addWhere('id', '=', $contact)->execute()->first();
+    $this->assertEquals(40, $row[$total['api_name']]);
+  }
+
+  public function testChangeLogSwitchIsRestored(): void {
+    $config = \CRM_Core_Config::singleton();
+    $logging = $config->logging;
+    $read = fn() => \CRM_Core_DAO::singleValueQuery('SELECT @civicrm_disable_logging');
+    // Only the in-memory flag: no log tables or triggers are touched.
+    $config->logging = TRUE;
+    try {
+      \CRM_Core_DAO::executeQuery('SET @civicrm_disable_logging = NULL');
+      $this->assertEquals(1, \Civi\DerivedFields\Util::withoutChangeLog($read));
+      $this->assertSame(NULL, $read());
+
+      \CRM_Core_DAO::executeQuery('SET @civicrm_disable_logging = 1');
+      \Civi\DerivedFields\Util::withoutChangeLog(fn() => NULL);
+      $this->assertEquals(1, $read(), 'Logging already off stays off');
+
+      \CRM_Core_DAO::executeQuery('SET @civicrm_disable_logging = 0');
+      try {
+        \Civi\DerivedFields\Util::withoutChangeLog(function () {
+          throw new \RuntimeException('write failed');
+        });
+      }
+      catch (\RuntimeException $e) {
+      }
+      $after = $read();
+      $this->assertTrue($after !== NULL && (int) $after === 0, 'Restored after a failed write');
+
+      $previous = \Civi::settings()->get('derivedfields_log_values');
+      $explicit = \Civi::settings()->hasExplicit('derivedfields_log_values');
+      \CRM_Core_DAO::executeQuery('SET @civicrm_disable_logging = NULL');
+      try {
+        \Civi::settings()->set('derivedfields_log_values', TRUE);
+        $this->assertSame(NULL, \Civi\DerivedFields\Util::writeValues($read), 'Values are logged when the setting asks');
+        \Civi::settings()->set('derivedfields_log_values', FALSE);
+        $this->assertEquals(1, \Civi\DerivedFields\Util::writeValues($read));
+      }
+      finally {
+        $this->restoreSetting('derivedfields_log_values', $explicit, $previous);
+      }
+    }
+    finally {
+      $config->logging = $logging;
+      \CRM_Core_DAO::executeQuery('SET @civicrm_disable_logging = NULL');
+    }
+  }
+
+  /**
+   * Put a setting back: its earlier value if one was saved, else the default.
+   */
+  private function restoreSetting(string $key, bool $explicit, $value): void {
+    if ($explicit) {
+      \Civi::settings()->set($key, $value);
+    }
+    else {
+      \Civi::settings()->revert($key);
+    }
   }
 
 }

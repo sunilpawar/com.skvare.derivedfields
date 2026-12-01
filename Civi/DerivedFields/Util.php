@@ -191,4 +191,48 @@ class Util {
     return substr($name, 0, 63);
   }
 
+  /**
+   * Run database writes without adding rows to CiviCRM's change log.
+   *
+   * Uses core's per-connection switch (@civicrm_disable_logging), so only
+   * statements run inside $fn are affected, and puts back whatever value
+   * the switch had before. Does nothing extra when logging is off.
+   *
+   * @return mixed
+   *   What $fn returns.
+   */
+  public static function withoutChangeLog(callable $fn) {
+    if (!\CRM_Core_Config::singleton()->logging) {
+      return $fn();
+    }
+    $previous = \CRM_Core_DAO::singleValueQuery('SELECT @civicrm_disable_logging');
+    \CRM_Core_DAO::executeQuery('SET @civicrm_disable_logging = 1');
+    try {
+      return $fn();
+    }
+    finally {
+      if ($previous === NULL || $previous === '') {
+        \CRM_Core_DAO::executeQuery('SET @civicrm_disable_logging = NULL');
+      }
+      else {
+        \CRM_Core_DAO::executeQuery('SET @civicrm_disable_logging = %1', [1 => [(int) $previous, 'Integer']]);
+      }
+    }
+  }
+
+  /**
+   * Run writes of stored values: kept out of the change log unless the
+   * derivedfields_log_values setting asks for them. The values can always be
+   * recomputed from their source records, which are logged as usual.
+   *
+   * @return mixed
+   *   What $fn returns.
+   */
+  public static function writeValues(callable $fn) {
+    if (\Civi::settings()->get('derivedfields_log_values')) {
+      return $fn();
+    }
+    return self::withoutChangeLog($fn);
+  }
+
 }

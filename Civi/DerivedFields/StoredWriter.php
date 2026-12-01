@@ -176,17 +176,19 @@ class StoredWriter {
           WHERE (cur.id IS NULL AND s.derived_value IS NOT NULL)
              OR (cur.id IS NOT NULL AND NOT ($same))");
       }
-      $updated = \CRM_Core_DAO::executeQuery("
-        UPDATE $table cur
-        INNER JOIN $tmpName s ON s.id = cur.entity_id
-        SET cur.$col = s.derived_value
-        WHERE NOT ($same)")->affectedRows();
-      $inserted = \CRM_Core_DAO::executeQuery("
-        INSERT INTO $table (entity_id, $col)
-        SELECT s.id, s.derived_value FROM $tmpName s
-        LEFT JOIN $table cur ON cur.entity_id = s.id
-        WHERE cur.id IS NULL AND s.derived_value IS NOT NULL")->affectedRows();
-      return (int) $updated + (int) $inserted;
+      return Util::writeValues(function () use ($table, $col, $tmpName, $same): int {
+        $updated = \CRM_Core_DAO::executeQuery("
+          UPDATE $table cur
+          INNER JOIN $tmpName s ON s.id = cur.entity_id
+          SET cur.$col = s.derived_value
+          WHERE NOT ($same)")->affectedRows();
+        $inserted = \CRM_Core_DAO::executeQuery("
+          INSERT INTO $table (entity_id, $col)
+          SELECT s.id, s.derived_value FROM $tmpName s
+          LEFT JOIN $table cur ON cur.entity_id = s.id
+          WHERE cur.id IS NULL AND s.derived_value IS NOT NULL")->affectedRows();
+        return (int) $updated + (int) $inserted;
+      });
     }
     finally {
       $tmp->drop();
@@ -201,11 +203,12 @@ class StoredWriter {
     if ($full && $status === 'success') {
       $sets .= ', last_full_run_date = NOW(), needs_recompute = 0';
     }
-    \CRM_Core_DAO::executeQuery("UPDATE civicrm_derived_field SET $sets WHERE id = %1", [
+    // Bookkeeping, not a change to the definition: keep it out of the change log.
+    Util::withoutChangeLog(fn() => \CRM_Core_DAO::executeQuery("UPDATE civicrm_derived_field SET $sets WHERE id = %1", [
       1 => [$fieldId, 'Integer'],
       2 => [$status, 'String'],
       3 => [$rows, 'Integer'],
-    ]);
+    ]));
   }
 
 }

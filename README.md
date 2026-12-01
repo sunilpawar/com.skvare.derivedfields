@@ -172,7 +172,9 @@ Recomputes are set-based. Each batch of 5,000 IDs runs one SELECT through APIv4 
 
 Failed queue jobs are retried with increasing delays (60, 120, 240, and 480 seconds). After five failed attempts, work is retained in a failed-job queue. The **Import / Export** page shows the failed count and a **Retry failed jobs** button; the run log contains the calculation errors. Manual retry moves up to 1,000 jobs back to the scheduled queue. A dependent is not written after an upstream failure in the same recompute run.
 
-**Large imports:** set the `derivedfields_defer` setting, or `\Civi::$statics['derivedfields.defer'] = TRUE;` for one process. On-change work is then skipped, and the next scheduled full recompute catches up.
+**Imports:** by default (**During imports** = *Queue for the scheduled job*), each batch of a CiviCRM import only notes which records changed and adds them to the recompute queue. The import runs without recomputing anything, and the scheduled job updates those records on the next cron runs (half of each run's time limit goes to the queue; run `cv api4 DerivedField.cron timeLimit=3600` to catch up faster after a very large import). This covers every import type, because they all run as `CRM_Import_Parser::runJob` queue tasks. Custom bulk-load code can do the same with `ChangeTracker::beginImport()` … `ChangeTracker::endImport()`. To skip on-change work entirely, for every kind of change, set `derivedfields_defer`, or `\Civi::$statics['derivedfields.defer'] = TRUE;` for one process; the next scheduled full recompute then catches up.
+
+**Change logging:** when CiviCRM's detailed logging is on, writes of stored values are kept out of the `log_*` tables by default. The values can always be recomputed from their source records, which are logged as usual. Turn on **Record stored values in the change log** to log them. The run log and the run bookkeeping on each definition are never written to the change log. This uses core's per-connection `@civicrm_disable_logging` switch around those statements only, and puts its previous value back afterwards. Note that, as with any custom data on contacts, a changed stored contact value still updates the contact's modified date (a core trigger).
 
 ## API
 
@@ -245,6 +247,8 @@ Formula and rollup inputs do not become arbitrary SQL. The optional raw-SQL type
 | Recompute batch size | 5000 | Records per UPDATE batch |
 | Inline recompute limit | 200 | Affected values recomputed at the end of a request; above this, queued |
 | Defer on-change recomputes | off | Skip on-change work; rely on the scheduled job |
+| During imports | Queue for the scheduled job | Imports only note changed records; cron recomputes them. Or *Recompute immediately* |
+| Record stored values in the change log | off | With CiviCRM logging on, also write stored-value changes to `log_*` tables |
 | Time-relative recompute interval | 1 hour | For fields using TODAY(), NOW(), AGE() or a date window |
 | Full recompute interval | 24 hours | Every stored field |
 | FISCAL_YEAR() numbering | start | Year the fiscal year starts or ends |

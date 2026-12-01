@@ -13,6 +13,14 @@ use CRM_Derivedfields_ExtensionUtil as E;
  */
 function derivedfields_civicrm_config(&$config): void {
   _derivedfields_civix_civicrm_config($config);
+  if (isset(Civi::$statics[__FUNCTION__])) {
+    return;
+  }
+  Civi::$statics[__FUNCTION__] = 1;
+  // Each batch of a CiviCRM import runs as a queue task: let the tracker
+  // know, so imports can leave their recomputes to the scheduled job.
+  Civi::dispatcher()->addListener('civi.queue.runTask.start', [ChangeTracker::class, 'onQueueTaskStart']);
+  Civi::dispatcher()->addListener('civi.queue.runTask.finally', [ChangeTracker::class, 'onQueueTaskFinally']);
 }
 
 /**
