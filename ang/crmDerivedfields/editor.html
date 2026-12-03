@@ -5,7 +5,9 @@
     <span class="label label-warning" ng-if="$ctrl.field.needs_recompute">{{:: ts('Needs recompute') }}</span>
   </div>
 
-  <form name="dfForm" class="form-horizontal" ng-submit="$ctrl.save(false)" novalidate>
+  <!-- Not a <form>: the Afform page already wraps this in <form id="bootstrap-theme">,
+       and browsers drop a nested form tag (losing .form-horizontal and ng-submit). -->
+  <div ng-form="dfForm" class="form-horizontal">
     <fieldset>
       <legend>{{ $ctrl.isNew() ? ts('New Derived Field') : ts('Edit %1', {1: $ctrl.original.label}) }}</legend>
 
@@ -142,7 +144,7 @@
     </fieldset>
 
     <div class="df-actions">
-      <button type="submit" class="btn btn-primary" ng-disabled="$ctrl.saving || !$ctrl.field.label || !$ctrl.field.name">
+      <button type="button" class="btn btn-primary" ng-click="$ctrl.save(false)" ng-disabled="$ctrl.saving || !$ctrl.field.label || !$ctrl.field.name">
         <i class="crm-i fa-check" aria-hidden="true"></i> {{:: ts('Save') }}
       </button>
       <button type="button" class="btn btn-primary" ng-if="$ctrl.field.storage === 'stored' && $ctrl.meta.canAdminister" ng-disabled="$ctrl.saving || !$ctrl.field.label" ng-click="$ctrl.save(true)">
@@ -153,7 +155,7 @@
         <i class="crm-i fa-trash" aria-hidden="true"></i> {{:: ts('Delete') }}
       </button>
     </div>
-  </form>
+  </div>
 
   <!-- Test against record -->
   <fieldset class="df-tools-section">

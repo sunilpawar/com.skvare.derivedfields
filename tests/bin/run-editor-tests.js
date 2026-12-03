@@ -35,3 +35,26 @@ for (const [return_type, stored_value, value, expected] of cases) {
   assert.equal(editor.valuesMatch({return_type, stored_value, value}), expected, JSON.stringify({return_type, stored_value, value}));
 }
 console.log(`${cases.length} editor comparison checks passed`);
+
+// CiviCRM's CRM._ is lodash-compat 3.0.x. Lodash 4 additions throw at
+// runtime there (e.g. _.uniqBy left the rollup child list empty).
+const LODASH4_ONLY = ['uniqBy', 'sortedUniq', 'sortedUniqBy', 'flatMap', 'flatMapDeep', 'keyBy', 'sumBy', 'meanBy', 'maxBy', 'minBy',
+  'differenceBy', 'differenceWith', 'intersectionBy', 'intersectionWith', 'unionBy', 'unionWith', 'xorBy', 'xorWith', 'pullAll', 'pullAllBy',
+  'isNil', 'castArray', 'defaultTo', 'fromPairs', 'toPairs', 'toPairsIn', 'nth', 'invertBy', 'orderBy', 'conformsTo', 'stubTrue', 'stubFalse'];
+const angDir = path.join(__dirname, '../../ang');
+const jsFiles = [];
+(function collect(dir) {
+  for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collect(full);
+    else if (entry.name.endsWith('.js')) jsFiles.push(full);
+  }
+})(angDir);
+const lodashProblems = [];
+for (const file of jsFiles) {
+  for (const [, fn] of fs.readFileSync(file, 'utf8').matchAll(/\b_\.([A-Za-z]+)\b/g)) {
+    if (LODASH4_ONLY.includes(fn)) lodashProblems.push(`${path.relative(angDir, file)}: _.${fn}`);
+  }
+}
+assert.deepEqual(lodashProblems, [], 'lodash 4-only functions are not available in CRM._ (lodash 3)');
+console.log(`${jsFiles.length} Angular files use only lodash 3 functions`);

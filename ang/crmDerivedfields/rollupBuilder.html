@@ -1,8 +1,4 @@
 <div class="df-rollup form-horizontal">
-  <datalist id="df-child-fields-{{ $id }}">
-    <option ng-repeat="f in $ctrl.childFields" value="{{ f.name }}">{{ f.label }}</option>
-  </datalist>
-
   <div class="form-group">
     <label class="col-sm-3 control-label" for="df-child-{{ $id }}">{{:: ts('Aggregate records of') }}</label>
     <div class="col-sm-9">
@@ -65,10 +61,11 @@
   <div class="form-group" ng-if="$ctrl.definition.child">
     <label class="col-sm-3 control-label">{{:: ts('Only records where') }}</label>
     <div class="col-sm-9">
-      <div ng-if="!$ctrl.advanced">
+      <p class="form-control-static text-muted" ng-if="!$ctrl.advanced && !$ctrl.fieldsLoaded">{{:: ts('Loading fields...') }}</p>
+      <div ng-if="!$ctrl.advanced && $ctrl.fieldsLoaded">
         <div class="df-filter-row form-inline" ng-repeat="row in $ctrl.rows">
-          <input class="form-control" list="df-child-fields-{{ $id }}" ng-model="row.field" ng-change="$ctrl.syncRows()"
-            placeholder="{{:: ts('field, e.g. contribution_status_id:name') }}" aria-label="{{:: ts('Field') }}">
+          <input class="form-control" ng-model="row.field" ng-change="$ctrl.syncRows()" crm-ui-select="$ctrl.filterFieldSelect"
+            aria-label="{{:: ts('Field') }}">
           <select class="form-control" ng-model="row.op" ng-change="$ctrl.syncRows()" ng-options="op for op in $ctrl.meta.operators" aria-label="{{:: ts('Operator') }}"></select>
           <span ng-if="$ctrl.needsValue(row)">
             <select class="form-control" ng-if="$ctrl.rowOptions(row) && !$ctrl.isMulti(row)" ng-model="row.value" ng-change="$ctrl.syncRows()"
@@ -78,7 +75,7 @@
             <input class="form-control" ng-if="!$ctrl.rowOptions(row)" ng-model="row.value" ng-change="$ctrl.syncRows()"
               placeholder="{{ $ctrl.isMulti(row) ? ts('comma-separated values') : ts('value') }}" aria-label="{{:: ts('Value') }}">
           </span>
-          <button type="button" class="btn btn-xs btn-danger-outline" ng-click="$ctrl.removeRow($index)" title="{{:: ts('Remove') }}">
+          <button type="button" class="btn btn-sm btn-danger" ng-click="$ctrl.removeRow($index)" title="{{:: ts('Remove') }}" aria-label="{{:: ts('Remove condition') }}">
             <i class="crm-i fa-times" aria-hidden="true"></i>
           </button>
         </div>
@@ -91,7 +88,7 @@
         <p class="text-danger" ng-if="$ctrl.jsonError">{{ $ctrl.jsonError }}</p>
       </div>
       <p class="help-block">
-        {{:: ts('Conditions use APIv4 where-clause syntax and are all required (AND). Add :name to match option names, e.g. contribution_status_id:name = Completed.') }}
+        {{:: ts('All conditions must match (AND). Type to search fields by label or API name. Pick an "option name" variant to compare with option names, e.g. Contribution Status (option name) = Completed, or type a join path such as contact_id.contact_type.') }}
         <a href ng-click="$ctrl.toggleAdvanced()">{{ $ctrl.advanced ? ts('Use simple editor') : ts('Edit as JSON (AND/OR groups)') }}</a>
       </p>
     </div>

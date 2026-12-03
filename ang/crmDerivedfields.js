@@ -28,7 +28,7 @@
         fieldCache[entity] = crmApi4(entity, 'getFields', {
           action: 'get',
           loadOptions: ['id', 'label'],
-          select: ['name', 'label', 'data_type', 'fk_entity', 'options', 'input_type', 'type', 'serialize']
+          select: ['name', 'label', 'data_type', 'fk_entity', 'options', 'suffixes', 'input_type', 'type', 'serialize']
         }).then(function(result) {
           return _.map(result, function(field) {
             var copy = _.clone(field);

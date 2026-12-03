@@ -16,12 +16,50 @@
       var ctrl = this;
       var NO_VALUE = ['IS NULL', 'IS NOT NULL', 'IS EMPTY', 'IS NOT EMPTY'];
       var MULTI = ['IN', 'NOT IN'];
+      // Same rule as Rollup::filterFields() on the server.
+      var FIELD_PATH = /^[A-Za-z_][A-Za-z0-9_.]*(:(label|name|abbr|description|id))?$/;
+      // Option suffixes offered in the field picker (others can be typed).
+      var SUFFIXES = {name: ts('option name'), label: ts('option label')};
 
       ctrl.meta = dfMeta.meta;
       ctrl.childFields = [];
+      ctrl.fieldsLoaded = false;
       ctrl.filtersJson = '';
       ctrl.advanced = false;
       ctrl.rows = [];
+
+      // Searchable field picker for filter rows, like API Explorer's. select2
+      // keeps a reference to this array, so it is refilled in place.
+      ctrl.filterFieldData = [];
+      ctrl.filterFieldSelect = {
+        data: ctrl.filterFieldData,
+        placeholder: ts('Select field'),
+        allowClear: true,
+        width: 'off',
+        containerCssClass: 'df-filter-field',
+        dropdownCssClass: 'df-filter-field-drop',
+        dropdownAutoWidth: true,
+        // Match on the label or the API name.
+        matcher: function(term, text, option) {
+          var t = term.toLowerCase();
+          return String(text || '').toLowerCase().indexOf(t) >= 0 ||
+            (option.id !== undefined && String(option.id).toLowerCase().indexOf(t) >= 0);
+        },
+        // Join paths (contact_id.contact_type) and other suffixes can be typed.
+        createSearchChoice: function(term) {
+          term = $.trim(term);
+          return FIELD_PATH.test(term) && /[.:]/.test(term) ? {id: term, text: term, description: ts('Use this field path')} : null;
+        },
+        createSearchChoicePosition: 'bottom',
+        // Show a saved value even if it is not in the list.
+        initSelection: function(element, callback) {
+          var id = element.val();
+          callback(id ? (findFieldOption(id) || {id: id, text: id}) : null);
+        },
+        formatSelection: function(option) {
+          return _.escape(option.text);
+        }
+      };
 
       ctrl.$onInit = function() {
         ctrl.definition = ctrl.definition || {};
@@ -50,8 +88,17 @@
         return (ctrl.meta.rollupLinks || {})[dfMeta.normalizeEntity(ctrl.entity)] || [];
       };
 
+      // One entry per child entity. CRM._ is lodash 3 (no uniqBy), and
+      // uniq(list, 'child') stops working in lodash 4, so dedupe by hand.
       ctrl.children = function() {
-        return _.uniqBy(ctrl.links(), 'child');
+        var seen = {};
+        return _.filter(ctrl.links(), function(link) {
+          if (seen[link.child]) {
+            return false;
+          }
+          seen[link.child] = true;
+          return true;
+        });
       };
 
       ctrl.childLinks = function() {
@@ -71,12 +118,20 @@
       };
 
       function loadChild() {
+        var child = ctrl.definition.child;
         ctrl.childFields = [];
-        if (!ctrl.definition.child) {
+        ctrl.fieldsLoaded = false;
+        buildFieldData([]);
+        if (!child) {
           return;
         }
-        dfMeta.fields(ctrl.definition.child).then(function(list) {
+        dfMeta.fields(child).then(function(list) {
+          if (child !== ctrl.definition.child) {
+            return;
+          }
           ctrl.childFields = _.sortBy(list, function(f) { return (f.label || f.name).toLowerCase(); });
+          buildFieldData(ctrl.childFields);
+          ctrl.fieldsLoaded = true;
           var win = ctrl.definition.window;
           if (win && !win.field) {
             var dateField = _.find(ctrl.childFields, function(f) { return dfMeta.isDate(f.data_type) && /receive_date|activity_date_time|start_date|register_date|join_date|created_date/.test(f.name); }) ||
@@ -84,6 +139,38 @@
             win.field = dateField ? dateField.name : null;
           }
         });
+      }
+
+      // Fill the filter field picker: one group per kind of field, with
+      // :name and :label variants after each field that has options.
+      function buildFieldData(fields) {
+        var groups = {core: [], custom: [], derived: []};
+        _.each(fields, function(f) {
+          var label = f.label || f.name;
+          var group = f.derived ? groups.derived : (f.type === 'Custom' ? groups.custom : groups.core);
+          group.push({id: f.name, text: label, description: f.name});
+          if (f.options) {
+            _.each(SUFFIXES, function(suffixLabel, suffix) {
+              if (!f.suffixes || _.includes(f.suffixes, suffix)) {
+                group.push({id: f.name + ':' + suffix, text: label + ' (' + suffixLabel + ')', description: f.name + ':' + suffix});
+              }
+            });
+          }
+        });
+        ctrl.filterFieldData.length = 0;
+        _.each([[groups.core, ts('Fields')], [groups.custom, ts('Custom fields')], [groups.derived, ts('Derived fields')]], function(pair) {
+          if (pair[0].length) {
+            ctrl.filterFieldData.push({text: pair[1], children: pair[0]});
+          }
+        });
+      }
+
+      function findFieldOption(id) {
+        var found = null;
+        _.each(ctrl.filterFieldData, function(group) {
+          found = found || _.find(group.children, {id: id});
+        });
+        return found;
       }
 
       ctrl.needsField = function() {

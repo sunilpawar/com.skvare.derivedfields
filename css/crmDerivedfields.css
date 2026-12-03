@@ -263,8 +263,16 @@ mark.df-error-mark {
   margin-right: 0.3em;
 }
 
-.df-filter-row input[list] {
-  min-width: 260px;
+/* Riverlea sizes select2 with width: var(--crm-input-width) !important. */
+.df-filter-row .select2-container.df-filter-field {
+  --crm-input-width: 320px;
+  width: 320px;
+  margin-right: 0.3em;
+  vertical-align: middle;
+}
+
+.df-filter-field-drop .crm-select2-row-description p {
+  font-family: SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 .df-results {
@@ -286,8 +294,8 @@ tr.disabled td {
 }
 
 @media (max-width: 767px) {
-  .df-filter-row input[list] {
-    min-width: 0;
+  .df-filter-row .select2-container.df-filter-field {
+    --crm-input-width: 100%;
     width: 100%;
   }
   .df-results {
