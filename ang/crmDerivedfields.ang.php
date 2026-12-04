@@ -18,5 +18,6 @@ return [
   'exports' => [
     'crm-derivedfields-editor' => 'E',
     'crm-derivedfields-tools' => 'E',
+    'crm-derivedfields-guide' => 'E',
   ],
 ];

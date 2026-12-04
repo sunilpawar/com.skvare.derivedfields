@@ -61,8 +61,12 @@ class FieldCompiler {
           'return_type' => $returnType,
           'self_name' => $def['name'] ?? NULL,
         ]);
+        // Checked by the Validate action; not part of the stored definition.
+        $optionChecks = $out['option_checks'] ?? [];
+        unset($out['option_checks']);
         $result = [
           'compiled' => $out,
+          'option_checks' => $optionChecks,
           'return_type' => $out['return_type'],
           'inferred_type' => $out['inferred_type'],
           'time_relative' => $out['time_relative'],

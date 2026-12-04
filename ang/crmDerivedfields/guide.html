@@ -1,0 +1,65 @@
+<div class="crm-container df-guide">
+  <p>
+    <a ng-href="{{:: $ctrl.meta.listUrl }}" class="btn btn-xs btn-default"><i class="crm-i fa-chevron-left" aria-hidden="true"></i> {{:: ts('All derived fields') }}</a>
+    <a ng-href="{{:: $ctrl.meta.editUrl }}#?entity={{ $ctrl.entity }}" class="btn btn-xs btn-primary"><i class="crm-i fa-plus" aria-hidden="true"></i> {{:: ts('New Derived Field') }}</a>
+  </p>
+
+  <fieldset class="df-guide-section">
+    <legend>{{:: ts('Your first formula') }}</legend>
+    <p>{{:: ts('A formula field calculates a value from a record\'s own fields and the records it links to, like a spreadsheet formula. It updates by itself and can be used in SearchKit, smart groups and (when stored) everywhere else in CiviCRM.') }}</p>
+    <ol>
+      <li>{{:: ts('Click New Derived Field, give it a label, choose what it belongs to (for example Activity) and keep Type: Formula.') }}</li>
+      <li>{{:: ts('Click Examples above the formula box and pick one, or type { and choose a field from the list.') }}</li>
+      <li>{{:: ts('Watch the check under the box. Anything underlined comes with a suggested fix; inside a function, a hint shows which argument comes next.') }}</li>
+      <li>{{:: ts('Enter a record ID under Test against records to see the value for a real record.') }}</li>
+      <li>{{:: ts('Choose Virtual (calculated when read; SearchKit and APIv4) or Stored (saved to a read-only custom field that every part of CiviCRM can use), then Save.') }}</li>
+    </ol>
+  </fieldset>
+
+  <fieldset class="df-guide-section">
+    <legend>{{:: ts('Writing formulas') }}</legend>
+    <div class="form-inline df-guide-entity">
+      <label for="df-guide-entity">{{:: ts('Show examples for') }}</label>
+      <select id="df-guide-entity" class="form-control" ng-model="$ctrl.entity" ng-change="$ctrl.setEntity()"
+        ng-options="e.id as e.label for e in $ctrl.meta.entities"></select>
+      <span class="help-block">{{:: ts('Examples use real fields of the chosen record type.') }}</span>
+    </div>
+    <crm-derivedfields-formula-help entity="$ctrl.entity" full="true"></crm-derivedfields-formula-help>
+  </fieldset>
+
+  <fieldset class="df-guide-section">
+    <legend>{{ ts('Ready-made formulas: %1', {1: $ctrl.entityLabel()}) }}</legend>
+    <p ng-if="!$ctrl.recipes().length">{{:: ts('None for this record type yet.') }}</p>
+    <table class="table table-condensed" ng-if="$ctrl.recipes().length">
+      <thead><tr><th>{{:: ts('Field') }}</th><th>{{:: ts('Formula') }}</th><th>{{:: ts('Returns') }}</th><th></th></tr></thead>
+      <tbody>
+        <tr ng-repeat="recipe in $ctrl.recipes()">
+          <td><strong>{{ recipe.label }}</strong><div class="text-muted">{{ recipe.description }}</div></td>
+          <td><code class="df-recipe-code">{{ recipe.expression }}</code></td>
+          <td>{{ recipe.return_type }}</td>
+          <td><a class="btn btn-xs btn-default" ng-href="{{ $ctrl.createUrl(recipe) }}">{{:: ts('Create a field from this') }}</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </fieldset>
+
+  <fieldset class="df-guide-section">
+    <legend>{{:: ts('Functions') }}</legend>
+    <input type="search" class="form-control df-guide-filter" ng-model="$ctrl.functionFilter" placeholder="{{:: ts('Filter functions') }}">
+    <div ng-repeat="(category, fns) in $ctrl.functionsByCategory" ng-if="$ctrl.categoryMatches(fns)">
+      <h4>{{ category }}</h4>
+      <table class="table table-condensed df-guide-functions">
+        <tbody>
+          <tr ng-repeat="fn in fns | filter:$ctrl.functionMatches">
+            <td class="df-guide-signature"><code>{{ fn.signature }}</code></td>
+            <td>
+              {{ fn.description }}
+              <span ng-if="fn.time_relative" class="badge" title="{{:: ts('Uses the current date; stored values are refreshed on schedule.') }}">{{:: ts('time-relative') }}</span>
+              <div ng-if="fn.example"><small>{{:: ts('Example:') }} <code>{{ fn.example }}</code></small></div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </fieldset>
+</div>

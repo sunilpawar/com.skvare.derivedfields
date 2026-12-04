@@ -1,0 +1,28 @@
+<div class="df-formula-help">
+  <p class="text-muted" ng-if="$ctrl.loading && !$ctrl.sections.length">{{:: ts('Loading...') }}</p>
+  <p ng-if="!$ctrl.full">
+    {{:: ts('A formula calculates a value from this record\'s fields, like a spreadsheet formula.') }}
+    <span ng-if="$ctrl.canInsert()">{{:: ts('Click an example to insert it.') }}</span>
+  </p>
+  <div class="df-help-section" ng-repeat="section in $ctrl.sections" ng-class="{open: section.open}">
+    <h5 class="df-help-title">
+      <a href ng-if="!$ctrl.full" ng-click="$ctrl.toggle(section)" aria-expanded="{{ section.open }}">
+        <i class="crm-i" ng-class="section.open ? 'fa-caret-down' : 'fa-caret-right'" aria-hidden="true"></i> {{ section.title }}
+      </a>
+      <span ng-if="$ctrl.full">{{ section.title }}</span>
+    </h5>
+    <div ng-if="section.open">
+      <p>{{ section.intro }}</p>
+      <div class="df-help-ex" ng-repeat="ex in section.items">
+        <a href ng-if="$ctrl.canInsert()" ng-click="$ctrl.insert(ex.code)" title="{{:: ts('Insert this example') }}"><code>{{ ex.code }}</code></a>
+        <code ng-if="!$ctrl.canInsert()">{{ ex.code }}</code>
+        <span class="df-help-ex-text">{{ ex.text }}</span>
+      </div>
+      <ol ng-if="section.steps.length"><li ng-repeat="step in section.steps">{{ step }}</li></ol>
+      <p class="help-block" ng-if="section.tip">{{ section.tip }}</p>
+    </div>
+  </div>
+  <p ng-if="!$ctrl.full && $ctrl.meta.guideUrl">
+    <a ng-href="{{:: $ctrl.meta.guideUrl }}" target="_blank">{{:: ts('Open the full formula guide') }} <i class="crm-i fa-external-link" aria-hidden="true"></i></a>
+  </p>
+</div>

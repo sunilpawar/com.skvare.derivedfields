@@ -65,6 +65,13 @@ A field that other fields read can't be deleted on its own, because they would s
 
 ## Formula language
 
+New to formulas? Read **[docs/FORMULAS.md](docs/FORMULAS.md)**, or open **Formula Guide** on the Derived Fields page (`civicrm/admin/derivedfields/guide`), which shows the same guide with examples built from your own fields. In the editor, the buttons above the formula box help as you write:
+
+- **Insert field** lists fields with their API names. Fields with a list of choices offer `:name`, `:label` and **Values**, which inserts a ready comparison such as `{status_id:name} = "Completed"`.
+- **Functions** lists every function with an example; inserting one puts the caret inside the parentheses, and a hint shows which argument comes next.
+- **Examples** offers ready-made formulas for the record type; **Help** explains fields, values, conditions, dates and blanks using the record type's real fields.
+- Errors say how to fix them ("Did you mean {total_amount}?", "put it in quotes"), and amber warnings flag text compared with an option field that matches no option, which would never be true.
+
 Field references use **APIv4 names in braces**, so anyone who knows SearchKit already knows them:
 
 | Syntax | Example |
@@ -96,7 +103,7 @@ Rules worth knowing:
 | Date | `TODAY`, `NOW`, `DATE`, `YEAR`, `MONTH`, `DAY`, `DAYS_BETWEEN`, `ADD_DAYS`, `ADD_MONTHS`, `FISCAL_YEAR`, `AGE` |
 | CiviCRM | `OPTION_LABEL`, `FISCAL_YEAR_START`, `FISCAL_YEAR_END` |
 
-Signatures and descriptions are in the editor's function palette, or from `cv api4 DerivedField.getFunctions`. Fiscal-year functions use the fiscal year start under **Administer » Localization » Date Formats**.
+Signatures, descriptions and an example for each are in the editor's function palette and [docs/FORMULAS.md](docs/FORMULAS.md#functions), or from `cv api4 DerivedField.getFunctions`. Fiscal-year functions use the fiscal year start under **Administer » Localization » Date Formats**.
 
 ### Examples
 
@@ -273,7 +280,8 @@ Civi/DerivedFields/Formula/   Lexer, Pratt parser, resolver, compiler, function 
 Civi/DerivedFields/           Registry, SpecProvider, SqlRenderer, Rollup, StoredWriter, ChangeTracker, queue, import/export
 Civi/Api4/                    DerivedField, DerivedFieldRun, DerivedFieldDependency + actions
 CRM/Derivedfields/BAO/        Save-time validation, compile, custom field and dependency sync
-ang/                          Afform pages and the crmDerivedfields Angular module (editor, rollup builder, tools)
+ang/                          Afform pages and the crmDerivedfields Angular module (editor, rollup builder, tools, formula guide)
+docs/FORMULAS.md              Formula guide for people writing formulas
 managed/                      Scheduled job, navigation, SearchKit displays
 starter/                      Starter packs (JSON)
 tests/                        Golden-file, compiler, injection and end-to-end tests
@@ -282,11 +290,14 @@ tests/                        Golden-file, compiler, injection and end-to-end te
 Run the compiler tests (no CiviCRM or PHPUnit needed):
 
 ```bash
-php tests/bin/run-formula-tests.php            # 269 golden cases + unit and injection tests
+php tests/bin/run-formula-tests.php            # 269 golden cases + unit, injection and guide tests
 php tests/bin/run-runtime-tests.php            # queue failures, retries and dependency failure handling
 node tests/bin/run-editor-tests.js             # numeric/text/blank comparisons in Test results
 php tests/bin/run-formula-tests.php --update   # re-record golden.json after an intended change; review the diff
+php tests/bin/build-formula-guide.php          # regenerate the function and example tables in docs/FORMULAS.md
 ```
+
+`docs/FORMULAS.md` has generated sections (functions from `FunctionRegistry`, ready-made formulas from `Recipes`); the formula tests fail when it is out of date. `run-editor-tests.js` finds CiviCRM's `lodash-compat` by walking up from the extension; set `CIVICRM_ROOT` if it can't.
 
 With PHPUnit on a buildkit site: `phpunit --testsuite formula`, and `phpunit --testsuite e2e` for the end-to-end suite (creates contacts and contributions, refunds, soft credits, merges, and checks stored values after `postCommit`, cron drift and virtual/stored equivalence).
 

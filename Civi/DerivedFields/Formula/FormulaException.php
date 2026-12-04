@@ -20,6 +20,13 @@ class FormulaException extends \Exception {
    */
   protected $formulaColumn;
 
+  /**
+   * How to fix it, shown under the message in the editor.
+   *
+   * @var string|null
+   */
+  protected $hint;
+
   public function __construct(string $message, ?int $line = NULL, ?int $column = NULL, ?\Throwable $previous = NULL) {
     $this->formulaLine = $line;
     $this->formulaColumn = $column;
@@ -31,6 +38,20 @@ class FormulaException extends \Exception {
 
   public static function at(string $message, ?Node $node): self {
     return new self($message, $node ? $node->line : NULL, $node ? $node->column : NULL);
+  }
+
+  /**
+   * Attach a "how to fix" hint.
+   *
+   * @return $this
+   */
+  public function withHint(?string $hint): self {
+    $this->hint = ($hint === '') ? NULL : $hint;
+    return $this;
+  }
+
+  public function getHint(): ?string {
+    return $this->hint;
   }
 
   public function getFormulaLine(): ?int {
@@ -53,6 +74,7 @@ class FormulaException extends \Exception {
       'message' => $this->getPlainMessage(),
       'line' => $this->formulaLine,
       'column' => $this->formulaColumn,
+      'hint' => $this->hint,
     ];
   }
 

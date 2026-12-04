@@ -1,7 +1,8 @@
 /* Derived Fields admin UI */
 
 .df-editor,
-.df-tools {
+.df-tools,
+.df-guide {
   --df-border: var(--crm-c-gray-300, #ccc);
   --df-bg: var(--crm-c-background, #fff);
   --df-panel-bg: var(--crm-c-gray-050, #f8f8f8);
@@ -14,6 +15,8 @@
   --df-number: #a8325e;
   --df-error-bg: rgba(220, 40, 40, 0.18);
   --df-error-line: #c62828;
+  --df-warning-bg: rgba(230, 160, 0, 0.2);
+  --df-warning-line: #b26a00;
   max-width: 1100px;
 }
 
@@ -140,6 +143,14 @@ pre.df-sql {
 .df-tok-keyword { color: var(--df-keyword); font-weight: 600; }
 .df-tok-number { color: var(--df-number); }
 
+mark.df-warning-mark {
+  padding: 0;
+  color: inherit;
+  background: var(--df-warning-bg);
+  text-decoration: underline wavy var(--df-warning-line);
+  text-underline-offset: 3px;
+}
+
 mark.df-error-mark {
   padding: 0;
   color: inherit;
@@ -227,6 +238,19 @@ mark.df-error-mark {
   margin-left: 0.4em;
 }
 
+/* Riverlea sizes code larger than the text around it. */
+.df-panel code,
+.df-fn-hint code,
+.df-formula-help code,
+.df-guide code {
+  font-size: 0.875em;
+  padding: 1px 4px;
+}
+
+.df-values td code {
+  margin-left: 0;
+}
+
 .df-panel-item .description {
   color: var(--df-muted);
   font-size: 0.92em;
@@ -251,6 +275,146 @@ mark.df-error-mark {
 .df-help ul {
   margin: 0;
   padding-left: 1.2em;
+}
+
+/* How to fix it, under an error or warning */
+.df-error-hint {
+  margin-top: 0.25em;
+  font-weight: normal;
+}
+
+/* Argument hint for the function around the caret */
+.df-fn-hint {
+  margin-top: 0.3em;
+  padding: 4px 8px;
+  background: var(--df-panel-bg);
+  border: 1px solid var(--df-border);
+  border-radius: 4px;
+}
+
+.df-fn-hint code {
+  background: transparent;
+  color: var(--df-text);
+}
+
+.df-fn-arg-current {
+  font-weight: bold;
+  text-decoration: underline;
+  color: var(--df-func);
+}
+
+.df-fn-hint-desc {
+  margin-left: 0.5em;
+  color: var(--df-muted);
+}
+
+/* Option values in the field picker */
+.df-values {
+  margin: 0.3em 0 0.6em 1em;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.df-values .table {
+  margin-bottom: 0;
+  background: var(--df-bg);
+}
+
+.df-values input[type=search] {
+  margin-bottom: 0.3em;
+}
+
+/* Ready-made formulas */
+.df-recipe {
+  padding: 0.4em 0;
+  border-bottom: 1px solid var(--df-border);
+}
+
+.df-recipe:last-child {
+  border-bottom: 0;
+}
+
+.df-recipe .df-panel-action {
+  float: right;
+  margin-left: 0.5em;
+}
+
+code.df-recipe-code {
+  display: block;
+  margin-top: 0.2em;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Help panel */
+.df-help-section {
+  margin-bottom: 0.3em;
+}
+
+.df-help-title {
+  margin: 0.6em 0 0.2em;
+  font-weight: bold;
+}
+
+.df-help-title a {
+  text-decoration: none;
+}
+
+.df-help-ex {
+  margin: 0.25em 0 0.25em 0.8em;
+}
+
+.df-help-ex code {
+  white-space: pre-wrap;
+}
+
+.df-help-ex-text {
+  margin-left: 0.4em;
+  color: var(--df-muted);
+}
+
+/* Formula guide page */
+.df-guide-section {
+  margin-bottom: 1.5em;
+}
+
+.df-guide-section legend {
+  font-size: 1.2em;
+}
+
+.df-guide ol,
+.df-formula-help ol {
+  list-style: decimal;
+  padding-left: 1.8em;
+}
+
+.df-guide ol li,
+.df-formula-help ol li {
+  display: list-item;
+  margin-bottom: 0.2em;
+}
+
+.df-guide-entity {
+  margin-bottom: 0.5em;
+}
+
+.df-guide-entity label {
+  margin-right: 0.5em;
+}
+
+.df-guide-entity .help-block {
+  display: inline-block;
+  margin: 0 0 0 0.5em;
+}
+
+.df-guide-filter {
+  max-width: 320px;
+  margin-bottom: 0.5em;
+}
+
+.df-guide-signature {
+  width: 35%;
+  white-space: nowrap;
 }
 
 /* Rollup builder */

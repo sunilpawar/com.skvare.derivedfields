@@ -27,7 +27,7 @@
       if (!fieldCache[entity]) {
         fieldCache[entity] = crmApi4(entity, 'getFields', {
           action: 'get',
-          loadOptions: ['id', 'label'],
+          loadOptions: ['id', 'name', 'label'],
           select: ['name', 'label', 'data_type', 'fk_entity', 'options', 'suffixes', 'input_type', 'type', 'serialize']
         }).then(function(result) {
           return _.map(result, function(field) {
@@ -103,6 +103,12 @@
       optionLabel: optionLabel,
       functionsByCategory: function() {
         return _.groupBy(meta.functions || [], 'category');
+      },
+      functionByName: function(name) {
+        return _.find(meta.functions || [], {name: String(name || '').toUpperCase()}) || null;
+      },
+      recipes: function(entity) {
+        return (meta.recipes || {})[normalizeEntity(entity)] || [];
       },
       isNumeric: function(type) {
         return _.includes(['Integer', 'Float', 'Money'], type);

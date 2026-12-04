@@ -154,6 +154,11 @@ return [
               'icon' => 'fa-exchange',
             ]),
             $link([
+              'path' => 'civicrm/admin/derivedfields/guide',
+              'text' => E::ts('Formula Guide'),
+              'icon' => 'fa-book',
+            ]),
+            $link([
               'path' => 'civicrm/admin/derivedfields/runs',
               'text' => E::ts('Run Log'),
               'icon' => 'fa-history',

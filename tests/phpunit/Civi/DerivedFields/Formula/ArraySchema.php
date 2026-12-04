@@ -40,6 +40,17 @@ class ArraySchema implements SchemaInterface {
     return $this->derived[$entity][$name] ?? NULL;
   }
 
+  public function listFields(string $entity): array {
+    $out = [];
+    foreach ($this->fields[$entity] ?? [] as $name => $field) {
+      $out[$name] = $field['label'] ?? $name;
+    }
+    foreach ($this->derived[$entity] ?? [] as $name => $def) {
+      $out[$name] = $def['label'] ?? $name;
+    }
+    return $out;
+  }
+
   public static function defaultFields(): array {
     $f = fn($type, $extra = []) => ['data_type' => $type] + $extra;
     return [

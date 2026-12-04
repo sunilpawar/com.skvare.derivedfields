@@ -108,14 +108,16 @@ class Resolver {
       }
       if (!$field) {
         $where = ($current === $entity) ? $entity : "$current (via " . implode('.', $apiParts) . ")";
-        throw FormulaException::at("Unknown field '" . $segments[$i] . "' on $where", $node);
+        throw FormulaException::at("Unknown field '" . $segments[$i] . "' on $where", $node)
+          ->withHint($this->unknownFieldHint($current, $segments[$i], array_slice($segments, 0, $i)));
       }
       $i += $len;
       $apiParts[] = $field['name'];
 
       if ($i < $n) {
         if (empty($field['fk_entity'])) {
-          throw FormulaException::at("'" . $field['name'] . "' on $current is not a link to another record, so '" . implode('.', array_slice($segments, $i)) . "' cannot follow it", $node);
+          throw FormulaException::at("'" . $field['name'] . "' on $current is not a link to another record, so '" . implode('.', array_slice($segments, $i)) . "' cannot follow it", $node)
+            ->withHint('Only link fields (shown with a link icon in Insert field) can be followed by a dot, e.g. {contact_id.display_name}.');
         }
         $via = implode('.', $apiParts);
         $hops[] = ['entity' => $current, 'field' => $field['name'], 'via' => $via, 'target' => $field['fk_entity']];
@@ -130,6 +132,19 @@ class Resolver {
       }
     }
     return $this->result($entity, $current, $hops, $apiParts, $field, NULL);
+  }
+
+  /**
+   * "Did you mean" for an unknown field.
+   */
+  private function unknownFieldHint(string $entity, string $name, array $prefix): string {
+    $close = Suggest::closest($name, $this->schema->listFields($entity));
+    $path = $prefix ? implode('.', $prefix) . '.' : '';
+    $browse = "Insert field lists the fields of $entity.";
+    if (!$close) {
+      return "Use the API name, not the label. $browse";
+    }
+    return 'Did you mean ' . Suggest::orList(array_map(fn($c) => '{' . $path . $c . '}', $close)) . "? $browse";
   }
 
   private function result(string $baseEntity, string $leafEntity, array $hops, array $apiParts, array $field, ?array $derived): array {

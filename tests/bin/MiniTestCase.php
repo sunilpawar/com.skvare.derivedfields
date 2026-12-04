@@ -45,6 +45,30 @@ abstract class TestCase {
     }
   }
 
+  public function assertNull($value, string $message = ''): void {
+    if ($value !== NULL) {
+      $this->fail($message ?: 'Value is not NULL: ' . var_export($value, TRUE));
+    }
+  }
+
+  public function assertNotEmpty($value, string $message = ''): void {
+    if (empty($value)) {
+      $this->fail($message ?: 'Value is empty');
+    }
+  }
+
+  public function assertContains($needle, iterable $haystack, string $message = ''): void {
+    foreach ($haystack as $item) {
+      if ($item === $needle) {
+        return;
+      }
+    }
+    $this->fail($message ?: var_export($needle, TRUE) . ' not found');
+  }
+
+  public function addToAssertionCount(int $count): void {
+  }
+
   public function assertGreaterThanOrEqual($expected, $actual, string $message = ''): void {
     if (!($actual >= $expected)) {
       $this->fail($message ?: "$actual is not >= $expected");

@@ -98,7 +98,8 @@ class Lexer {
           $pos++;
         }
         if (!$closed) {
-          throw new FormulaException('Unterminated text: missing closing ' . $quote, $line, $col);
+          throw (new FormulaException('Unterminated text: missing closing ' . $quote, $line, $col))
+            ->withHint('Text must start and end with the same quote, e.g. "Completed" or \'Completed\'.');
         }
         $tokens[] = new Token(Token::STRING, $value, $line, $col);
         continue;
@@ -108,14 +109,17 @@ class Lexer {
       if ($ch === '{') {
         $end = strpos($text, '}', $pos);
         if ($end === FALSE) {
-          throw new FormulaException('Unterminated field reference: missing }', $line, $col);
+          throw (new FormulaException('Unterminated field reference: missing }', $line, $col))
+            ->withHint('Close the field name with }, e.g. {total_amount}.');
         }
         $ref = trim(substr($text, $pos + 1, $end - $pos - 1));
         if ($ref === '') {
-          throw new FormulaException('Empty field reference {}', $line, $col);
+          throw (new FormulaException('Empty field reference {}', $line, $col))
+            ->withHint('Put a field name between the braces, e.g. {total_amount}. Type { to search fields, or use Insert field.');
         }
         if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*(:(label|name))?$/', $ref)) {
-          throw new FormulaException('Invalid field reference {' . $ref . '}. Use letters, digits, underscores and dots, optionally ending in :label or :name', $line, $col);
+          throw (new FormulaException('Invalid field reference {' . $ref . '}. Use letters, digits, underscores and dots, optionally ending in :label or :name', $line, $col))
+            ->withHint(self::fieldReferenceHint($ref));
         }
         $tokens[] = new Token(Token::FIELD, $ref, $line, $col);
         $pos = $end + 1;
@@ -173,11 +177,50 @@ class Lexer {
       else {
         $display = sprintf('byte 0x%02X', ord($ch));
       }
-      throw new FormulaException("Unexpected character $display. Only plain ASCII is allowed outside quotes", $line, $col);
+      throw (new FormulaException("Unexpected character $display. Only plain ASCII is allowed outside quotes", $line, $col))
+        ->withHint(self::characterHint($text, $pos));
     }
 
     $tokens[] = new Token(Token::EOF, '', $line, $pos - $lineStart + 1);
     return $tokens;
+  }
+
+  /**
+   * How to fix an invalid {field reference}.
+   */
+  private static function fieldReferenceHint(string $ref): string {
+    if (preg_match('/\s/', $ref)) {
+      return 'Field references use the API name, not the label: {first_name}, not {First Name}. Insert field shows each API name.';
+    }
+    if (preg_match('/:(\w+)$/', $ref, $m)) {
+      return "Only :name and :label can follow a field name; ':{$m[1]}' is not supported. Example: {status_id:name}.";
+    }
+    return 'Examples: {total_amount}, {contact_id.display_name}, {Donor_Info.Tier}, {status_id:name}.';
+  }
+
+  /**
+   * How to fix an unexpected character outside quotes.
+   */
+  private static function characterHint(string $text, int $pos): string {
+    $rest = substr($text, $pos, 3);
+    foreach (["\u{201C}", "\u{201D}", "\u{2018}", "\u{2019}", "\u{201E}"] as $curly) {
+      if (strpos($rest, $curly) === 0) {
+        return 'Curly quotes (often added by word processors) are not allowed. Type straight quotes instead: "Completed".';
+      }
+    }
+    switch ($text[$pos]) {
+      case ';':
+        return 'Separate function arguments with commas, e.g. IF({total_amount} > 100, "Large", "Small").';
+
+      case '[':
+      case ']':
+        return 'Field references go in braces, not brackets: {total_amount}.';
+
+      case '"':
+      case "'":
+        return 'Text goes in matching straight quotes: "Completed".';
+    }
+    return 'Put words and symbols that are part of your text inside quotes, e.g. "50% off".';
   }
 
 }

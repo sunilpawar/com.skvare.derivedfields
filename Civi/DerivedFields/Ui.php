@@ -4,6 +4,7 @@ namespace Civi\DerivedFields;
 
 use Civi\Api4\Utils\CoreUtil;
 use Civi\DerivedFields\Formula\FunctionRegistry;
+use Civi\DerivedFields\Formula\Recipes;
 use CRM_Derivedfields_ExtensionUtil as E;
 
 /**
@@ -31,6 +32,7 @@ class Ui {
       'periods' => self::options(Window::periods()),
       'operators' => Rollup::OPERATORS,
       'functions' => FunctionRegistry::describe(),
+      'recipes' => array_intersect_key(Recipes::all(), Util::entityOptions()),
       'rollupLinks' => self::rollupLinks(),
       'packs' => self::packs(),
       'allowRawSql' => (bool) \Civi::settings()->get('derivedfields_allow_raw_sql'),
@@ -39,6 +41,7 @@ class Ui {
       'listUrl' => \CRM_Utils_System::url('civicrm/admin/derivedfields', NULL, FALSE, NULL, FALSE),
       'editUrl' => \CRM_Utils_System::url('civicrm/admin/derivedfields/edit', NULL, FALSE, NULL, FALSE),
       'runsUrl' => \CRM_Utils_System::url('civicrm/admin/derivedfields/runs', NULL, FALSE, NULL, FALSE),
+      'guideUrl' => \CRM_Utils_System::url('civicrm/admin/derivedfields/guide', NULL, FALSE, NULL, FALSE),
     ];
   }
 

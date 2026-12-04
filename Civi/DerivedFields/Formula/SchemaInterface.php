@@ -31,4 +31,13 @@ interface SchemaInterface {
    */
   public function getDerivedField(string $entity, string $name): ?array;
 
+  /**
+   * Names and labels of an entity's fields and derived fields, used for
+   * "did you mean" suggestions.
+   *
+   * @return array
+   *   name => label
+   */
+  public function listFields(string $entity): array;
+
 }

@@ -69,12 +69,16 @@ class Parser {
     $parser = new self();
     $parser->tokens = Lexer::tokenize($text);
     if ($parser->peek()->is(Token::EOF)) {
-      throw new FormulaException('Formula is empty.', 1, 1);
+      throw (new FormulaException('Formula is empty.', 1, 1))
+        ->withHint('Start with a field such as {total_amount}, or pick one under Examples.');
     }
     $node = $parser->expression(0);
     $next = $parser->peek();
     if (!$next->is(Token::EOF)) {
-      throw new FormulaException('Unexpected ' . $next->describe() . '; expected an operator or end of formula', $next->line, $next->column);
+      throw (new FormulaException('Unexpected ' . $next->describe() . '; expected an operator or end of formula', $next->line, $next->column))
+        ->withHint($next->is(Token::RPAREN)
+          ? 'There is a ) without a matching (. Remove it, or add the missing ( earlier.'
+          : 'Two values are next to each other. Join them with an operator (+, -, &, =, AND...) or, inside a function, separate them with a comma.');
     }
     return $node;
   }
@@ -91,11 +95,12 @@ class Parser {
     return $token;
   }
 
-  private function expect(string $type, ?string $value = NULL, string $what = ''): Token {
+  private function expect(string $type, ?string $value = NULL, string $what = '', ?string $hint = NULL): Token {
     $token = $this->peek();
     if (!$token->is($type, $value)) {
       $wanted = $what ?: "'" . ($value ?? $type) . "'";
-      throw new FormulaException('Expected ' . $wanted . ' but found ' . $token->describe(), $token->line, $token->column);
+      throw (new FormulaException('Expected ' . $wanted . ' but found ' . $token->describe(), $token->line, $token->column))
+        ->withHint($hint);
     }
     return $this->next();
   }
@@ -127,7 +132,7 @@ class Parser {
       if ($op === 'BETWEEN') {
         // Bounds bind tighter than AND so that "x BETWEEN 1 AND 5" works.
         $low = $this->expression($bp);
-        $this->expect(Token::KEYWORD, 'AND', "AND in BETWEEN ... AND ...");
+        $this->expect(Token::KEYWORD, 'AND', "AND in BETWEEN ... AND ...", 'Write it as: value BETWEEN low AND high, e.g. {total_amount} BETWEEN 100 AND 500.');
         $high = $this->expression($bp);
         $left = $this->node('between', NULL, [$left, $low, $high], $token);
         continue;
@@ -166,7 +171,7 @@ class Parser {
 
       case Token::LPAREN:
         $inner = $this->expression(0);
-        $this->expect(Token::RPAREN, ')', "')'");
+        $this->expect(Token::RPAREN, ')', "')'", 'Every ( needs a matching ).');
         return $inner;
 
       case Token::OPERATOR:
@@ -214,12 +219,17 @@ class Parser {
         if ($this->peek()->is(Token::LPAREN)) {
           return $this->call($token);
         }
-        throw new FormulaException("Unknown name '{$token->raw}'. Field references go in braces, e.g. {" . $token->raw . "}; functions need parentheses, e.g. {$token->value}()", $token->line, $token->column);
+        throw (new FormulaException("Unknown name '{$token->raw}'. Field references go in braces, e.g. {" . $token->raw . "}; functions need parentheses, e.g. {$token->value}()", $token->line, $token->column))
+          ->withHint(FunctionRegistry::get($token->value)
+            ? "{$token->value} is a function: add parentheses, e.g. " . FunctionRegistry::get($token->value)['signature'] . '.'
+            : "If this is text, put it in quotes: \"{$token->raw}\". If it is a field, put its API name in braces, e.g. {" . strtolower($token->raw) . "}.");
 
       case Token::EOF:
-        throw new FormulaException('Unexpected end of formula; expected a value', $token->line, $token->column);
+        throw (new FormulaException('Unexpected end of formula; expected a value', $token->line, $token->column))
+          ->withHint('The formula ends too early. Finish the last part, or remove a trailing operator or comma.');
     }
-    throw new FormulaException('Unexpected ' . $token->describe() . '; expected a value', $token->line, $token->column);
+    throw (new FormulaException('Unexpected ' . $token->describe() . '; expected a value', $token->line, $token->column))
+      ->withHint('A value goes here: a field like {total_amount}, text in quotes, a number, or a function such as TODAY().');
   }
 
   private function call(Token $nameToken): Node {
@@ -235,7 +245,7 @@ class Parser {
         break;
       } while (TRUE);
     }
-    $this->expect(Token::RPAREN, ')', "',' or ')' to close {$nameToken->value}(");
+    $this->expect(Token::RPAREN, ')', "',' or ')' to close {$nameToken->value}(", "Separate the arguments of {$nameToken->value}() with commas and close it with ). Usage: " . (FunctionRegistry::get($nameToken->value)['signature'] ?? $nameToken->value . '(...)'));
     return $this->node('call', $nameToken->value, $args, $nameToken);
   }
 

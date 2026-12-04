@@ -3,8 +3,9 @@
 
   /**
    * Formula editor: syntax highlighting, error underline at line/column,
-   * autocomplete for {field references} and FUNCTIONS(), a field picker and
-   * a function palette.
+   * autocomplete for {field references}, :name/:label, option values and
+   * FUNCTIONS(), an argument hint, a field picker with option values, a
+   * function palette, ready-made examples and help.
    */
   angular.module('crmDerivedfields').component('crmDerivedfieldsFormula', {
     templateUrl: '~/crmDerivedfields/formulaInput.html',
@@ -12,16 +13,20 @@
       formula: '=',
       entity: '<',
       errors: '<',
+      warnings: '<',
       placeholder: '@'
     },
-    controller: function($scope, $element, $timeout, $sce, dfMeta) {
+    controller: function($scope, $element, $timeout, $sce, dfMeta, dfFormula) {
       var ts = $scope.ts = CRM.ts('com.skvare.derivedfields');
       var ctrl = this;
       var textarea;
+      var SUFFIX_LABELS = {name: ts('option name'), label: ts('option label')};
 
+      ctrl.meta = dfMeta.meta;
       ctrl.suggestions = [];
       ctrl.active = 0;
       ctrl.panel = null;
+      ctrl.fnHint = null;
       ctrl.picker = {entity: null, path: [], filter: '', fields: []};
       ctrl.functionsByCategory = dfMeta.functionsByCategory();
       ctrl.functionFilter = '';
@@ -58,17 +63,23 @@
       }
 
       /**
-       * Render highlighted HTML behind the (transparent) textarea.
+       * Render highlighted HTML behind the (transparent) textarea. The first
+       * error is underlined in red; otherwise the first warning in amber.
        */
       ctrl.render = function() {
         var text = ctrl.formula || '';
-        var errorStart = -1, errorEnd = -1;
-        var error = _.find(ctrl.errors || [], function(e) { return e.line; });
-        if (error) {
-          errorStart = offsetOf(text, error.line, error.column);
-          var rest = text.slice(errorStart);
+        var markStart = -1, markEnd = -1;
+        var markClass = 'df-error-mark';
+        var problem = _.find(ctrl.errors || [], function(e) { return e.line; });
+        if (!problem) {
+          problem = _.find(ctrl.warnings || [], function(e) { return e.line; });
+          markClass = 'df-warning-mark';
+        }
+        if (problem) {
+          markStart = offsetOf(text, problem.line, problem.column);
+          var rest = text.slice(markStart);
           var token = rest.match(/^(\{[^}]*\}?|"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|[A-Za-z_][A-Za-z0-9_]*|\d+(\.\d+)?|<=|>=|!=|<>|\S)/);
-          errorEnd = errorStart + (token ? token[0].length : 1);
+          markEnd = markStart + (token ? token[0].length : 1);
         }
         var html = '';
         var re = /(\{[^}\n]*\}?)|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|([A-Za-z_][A-Za-z0-9_]*)(?=\s*\()|(\b(?:AND|OR|NOT|TRUE|FALSE|NULL|BETWEEN)\b)|(\d+(?:\.\d+)?)/gi;
@@ -89,18 +100,18 @@
           var start = piece.start, end = piece.start + piece.text.length;
           var open = piece.cls ? '<span class="' + piece.cls + '">' : '';
           var close = piece.cls ? '</span>' : '';
-          if (errorStart >= 0 && errorStart < end && errorEnd > start) {
-            var a = Math.max(errorStart, start) - start;
-            var b = Math.min(errorEnd, end) - start;
-            html += open + escapeHtml(piece.text.slice(0, a)) + '<mark class="df-error-mark">' +
+          if (markStart >= 0 && markStart < end && markEnd > start) {
+            var a = Math.max(markStart, start) - start;
+            var b = Math.min(markEnd, end) - start;
+            html += open + escapeHtml(piece.text.slice(0, a)) + '<mark class="' + markClass + '">' +
               escapeHtml(piece.text.slice(a, b) || ' ') + '</mark>' + escapeHtml(piece.text.slice(b)) + close;
           }
           else {
             html += open + escapeHtml(piece.text) + close;
           }
         });
-        if (errorStart >= text.length) {
-          html += '<mark class="df-error-mark"> </mark>';
+        if (markStart >= text.length) {
+          html += '<mark class="' + markClass + '"> </mark>';
         }
         // Trailing newline keeps the backdrop height in step with the textarea.
         ctrl.highlighted = $sce.trustAsHtml(html + '\n');
@@ -125,12 +136,15 @@
       }
 
       /**
-       * Work out what is being typed at the caret and offer completions.
+       * Work out what is being typed at the caret: offer completions and
+       * show the hint for the function the caret is in.
        */
       ctrl.onInput = function() {
         var text = ctrl.formula || '';
         var pos = caret();
         var before = text.slice(0, pos);
+        updateHint(text, pos);
+
         var brace = before.lastIndexOf('{');
         var closeBrace = before.lastIndexOf('}');
         if (brace > closeBrace && !insideString(before.slice(0, brace))) {
@@ -139,6 +153,16 @@
             suggestFields(partial, brace + 1, pos);
             return;
           }
+          var suffix = /^([A-Za-z_][A-Za-z0-9_.]*):([a-z]*)$/.exec(partial);
+          if (suffix) {
+            suggestSuffixes(suffix[1], suffix[2], brace + 1, pos);
+            return;
+          }
+        }
+        var value = dfFormula.valueContext(before);
+        if (value) {
+          suggestValues(value, pos);
+          return;
         }
         var word = before.match(/([A-Za-z_][A-Za-z0-9_]*)$/);
         if (word && !insideString(before) && !/[A-Za-z0-9_.]/.test(text.charAt(pos))) {
@@ -147,6 +171,36 @@
         }
         ctrl.suggestions = [];
       };
+
+      function updateHint(text, pos) {
+        var context = dfFormula.functionContext(text, pos);
+        var fn = context && dfMeta.functionByName(context.name);
+        if (!fn) {
+          ctrl.fnHint = null;
+          return;
+        }
+        var sig = dfFormula.signatureParts(fn, context.arg);
+        ctrl.fnHint = {fn: fn, parts: sig.parts, tooMany: sig.tooMany};
+      }
+
+      /**
+       * Resolve a typed path ("status_id", "contact_id.contact_type") to its
+       * field metadata.
+       */
+      function resolvePath(path) {
+        return dfMeta.walk(ctrl.entity, path).then(function(where) {
+          if (!where) {
+            return null;
+          }
+          return dfMeta.fields(where.entity).then(function(list) {
+            return _.find(list, {name: where.partial}) || null;
+          });
+        });
+      }
+
+      function hasOptions(field) {
+        return _.isArray(field.options) && field.options.length > 0;
+      }
 
       function suggestFields(partial, start, end) {
         dfMeta.walk(ctrl.entity, partial).then(function(where) {
@@ -161,10 +215,11 @@
             });
             matches = _.sortBy(matches, function(field) {
               return field.name.toLowerCase().indexOf(needle) === 0 ? 0 : 1;
-            }).slice(0, 40);
-            ctrl.suggestions = _.map(matches, function(field) {
+            }).slice(0, 30);
+            var out = [];
+            _.each(matches, function(field) {
               var path = (where.prefix ? where.prefix + '.' : '') + field.name;
-              return {
+              out.push({
                 kind: 'field',
                 label: field.label || field.name,
                 detail: path + (field.fk_entity ? ' → ' + field.fk_entity : '') + ' · ' + (field.data_type || ''),
@@ -172,10 +227,48 @@
                 fk: field.fk_entity,
                 start: start,
                 end: end
-              };
+              });
+              // Option fields: offer the :name and :label forms as well.
+              if (hasOptions(field)) {
+                _.each(SUFFIX_LABELS, function(suffixLabel, suffix) {
+                  out.push({kind: 'field', label: (field.label || field.name) + ' (' + suffixLabel + ')', detail: path + ':' + suffix, insert: path + ':' + suffix, start: start, end: end});
+                });
+              }
             });
+            ctrl.suggestions = out.slice(0, 40);
             ctrl.active = 0;
           });
+        });
+      }
+
+      function suggestSuffixes(path, partial, start, end) {
+        resolvePath(path).then(function(field) {
+          if (!field || !hasOptions(field)) {
+            ctrl.suggestions = [];
+            return;
+          }
+          ctrl.suggestions = _.filter(_.map(SUFFIX_LABELS, function(suffixLabel, suffix) {
+            return {kind: 'field', label: (field.label || field.name) + ' (' + suffixLabel + ')', detail: path + ':' + suffix, insert: path + ':' + suffix, start: start, end: end};
+          }), function(s) { return s.insert.split(':')[1].indexOf(partial) === 0; });
+          ctrl.active = 0;
+        });
+      }
+
+      function suggestValues(context, end) {
+        resolvePath(context.path).then(function(field) {
+          if (!field || !hasOptions(field)) {
+            ctrl.suggestions = [];
+            return;
+          }
+          var needle = context.partial.toLowerCase();
+          var options = _.filter(field.options, function(o) {
+            return !needle || _.some([o.name, o.label, o.id], function(v) { return v !== null && v !== undefined && String(v).toLowerCase().indexOf(needle) >= 0; });
+          });
+          ctrl.suggestions = _.map(options.slice(0, 40), function(o) {
+            var literal = dfFormula.optionLiteral(o, context.suffix);
+            return {kind: 'value', label: o.label, detail: literal, insert: literal, start: context.start, end: end};
+          });
+          ctrl.active = 0;
         });
       }
 
@@ -190,9 +283,20 @@
           return;
         }
         ctrl.suggestions = _.map(matches.slice(0, 20), function(fn) {
-          return {kind: 'function', label: fn.signature, detail: fn.description, insert: fn.name + '(', start: start, end: end};
+          return {kind: 'function', label: fn.signature, detail: fn.description, fn: fn, start: start, end: end};
         });
         ctrl.active = 0;
+      }
+
+      /**
+       * Text and caret offset for inserting a function: NAME() with the caret
+       * between the parentheses (after them when it takes no arguments).
+       */
+      function functionInsert(fn, after) {
+        if (after.charAt(0) === '(') {
+          return {text: fn.name, caret: fn.name.length + 1};
+        }
+        return {text: fn.name + '()', caret: fn.name.length + (fn.max_args === 0 ? 2 : 1)};
       }
 
       ctrl.accept = function(suggestion) {
@@ -202,12 +306,13 @@
         }
         var text = ctrl.formula || '';
         var insert = suggestion.insert;
+        var caretAt = null;
         var keepOpen = false;
+        var after = text.slice(suggestion.end);
         if (suggestion.kind === 'field') {
-          var after = text.slice(suggestion.end);
-          var hasClose = /^[A-Za-z0-9_.]*\}/.test(after);
+          var hasClose = /^[A-Za-z0-9_.:]*\}/.test(after);
           // Remove the rest of the identifier being replaced.
-          var tail = after.match(/^[A-Za-z0-9_.]*/)[0];
+          var tail = after.match(/^[A-Za-z0-9_.:]*/)[0];
           suggestion.end += tail.length;
           if (suggestion.fk) {
             insert += '.';
@@ -221,16 +326,28 @@
             insert += '}';
           }
         }
+        else if (suggestion.kind === 'value') {
+          // Replace the rest of a quoted value, including its closing quote.
+          var rest = after.match(/^(?:[^"'\s,)]*)(["']?)/);
+          suggestion.end += rest ? rest[0].length : 0;
+        }
+        else if (suggestion.kind === 'function') {
+          var fnInsert = functionInsert(suggestion.fn, after);
+          insert = fnInsert.text;
+          caretAt = suggestion.start + fnInsert.caret;
+        }
         ctrl.formula = text.slice(0, suggestion.start) + insert + text.slice(suggestion.end);
-        var newPos = suggestion.start + insert.length;
+        var newPos = caretAt !== null ? caretAt : suggestion.start + insert.length;
         ctrl.suggestions = [];
         $timeout(function() {
           if (textarea) {
             textarea.focus();
             textarea.setSelectionRange(newPos, newPos);
           }
-          if (keepOpen) {
-            ctrl.onInput();
+          // Keep helping: fields of the linked record, or the argument hint.
+          ctrl.onInput();
+          if (!keepOpen && suggestion.kind !== 'function') {
+            ctrl.suggestions = [];
           }
         });
       };
@@ -265,19 +382,24 @@
       };
 
       /**
-       * Insert text at the caret.
+       * Insert text at the caret (replacing any selection). caretOffset puts
+       * the caret inside the inserted text; by default it goes after it.
        */
-      ctrl.insertText = function(text) {
+      ctrl.insertText = function(text, caretOffset) {
         var value = ctrl.formula || '';
         var pos = textarea ? textarea.selectionStart : value.length;
         var end = textarea ? textarea.selectionEnd : value.length;
-        ctrl.formula = value.slice(0, pos) + text + value.slice(end);
-        var newPos = pos + text.length;
+        // A leading space keeps inserted pieces readable when typed after text.
+        var needsSpace = pos > 0 && /[A-Za-z0-9_})"']/.test(value.charAt(pos - 1)) && /^[A-Za-z{"(]/.test(text);
+        var prefix = needsSpace ? ' ' : '';
+        ctrl.formula = value.slice(0, pos) + prefix + text + value.slice(end);
+        var newPos = pos + prefix.length + (caretOffset === undefined ? text.length : caretOffset);
         $timeout(function() {
           if (textarea) {
             textarea.focus();
             textarea.setSelectionRange(newPos, newPos);
           }
+          updateHint(ctrl.formula || '', newPos);
         });
       };
 
@@ -290,7 +412,7 @@
         textarea.setSelectionRange(pos, pos + 1);
       };
 
-      // ------------------------------------------------------ Field picker
+      // ------------------------------------------------------------ Panels
 
       ctrl.togglePanel = function(name) {
         ctrl.panel = (ctrl.panel === name) ? null : name;
@@ -321,6 +443,7 @@
         ctrl.picker.trail.push({entity: field.fk_entity, label: field.label || field.name});
         ctrl.picker.entity = field.fk_entity;
         ctrl.picker.filter = '';
+        ctrl.picker.valuesFor = null;
         loadPicker();
       };
 
@@ -329,21 +452,79 @@
         ctrl.picker.trail = ctrl.picker.trail.slice(0, index + 1);
         ctrl.picker.entity = ctrl.picker.trail[index].entity;
         ctrl.picker.filter = '';
+        ctrl.picker.valuesFor = null;
         loadPicker();
       };
 
+      function pickerPath(field) {
+        return ctrl.picker.path.concat([field.name]).join('.');
+      }
+
       ctrl.pickField = function(field, suffix) {
-        var path = ctrl.picker.path.concat([field.name]).join('.');
-        ctrl.insertText('{' + path + (suffix ? ':' + suffix : '') + '}');
+        ctrl.insertText('{' + pickerPath(field) + (suffix ? ':' + suffix : '') + '}');
+      };
+
+      // Option values of a field, shown under it in the picker.
+      ctrl.toggleValues = function(field) {
+        ctrl.picker.valuesFor = (ctrl.picker.valuesFor === field.name) ? null : field.name;
+        ctrl.picker.valueFilter = '';
+      };
+
+      ctrl.valueMatches = function(option) {
+        var needle = (ctrl.picker.valueFilter || '').toLowerCase();
+        return !needle || _.some([option.name, option.label, option.id], function(v) { return v !== null && v !== undefined && String(v).toLowerCase().indexOf(needle) >= 0; });
+      };
+
+      // Insert a ready comparison, e.g. {status_id:name} = "Completed".
+      ctrl.pickValue = function(field, option) {
+        var suffix = (option.name !== undefined && option.name !== null && option.name !== '') ? 'name' : 'label';
+        ctrl.insertText('{' + pickerPath(field) + ':' + suffix + '} = ' + dfFormula.optionLiteral(option, suffix));
       };
 
       ctrl.pickFunction = function(fn) {
-        ctrl.insertText(fn.name + '(');
+        var value = ctrl.formula || '';
+        var pos = textarea ? textarea.selectionEnd : value.length;
+        var ins = functionInsert(fn, value.slice(pos));
+        ctrl.insertText(ins.text, ins.caret);
       };
 
       ctrl.functionMatches = function(fn) {
         var needle = (ctrl.functionFilter || '').toLowerCase();
         return !needle || fn.name.toLowerCase().indexOf(needle) >= 0 || fn.description.toLowerCase().indexOf(needle) >= 0;
+      };
+
+      ctrl.categoryMatches = function(fns) {
+        return _.some(fns, ctrl.functionMatches);
+      };
+
+      // ---------------------------------------------------------- Examples
+
+      ctrl.recipes = function() {
+        return dfMeta.recipes(ctrl.entity);
+      };
+
+      ctrl.useRecipe = function(recipe) {
+        var current = (ctrl.formula || '').trim();
+        function apply() {
+          ctrl.formula = recipe.expression;
+          ctrl.panel = null;
+          $timeout(function() {
+            if (textarea) {
+              textarea.focus();
+              textarea.setSelectionRange(recipe.expression.length, recipe.expression.length);
+            }
+          });
+        }
+        if (!current || current === recipe.expression) {
+          apply();
+          return;
+        }
+        CRM.confirm({
+          title: ts('Replace formula'),
+          message: ts('Replace the current formula with "%1"?', {1: recipe.label})
+        }).on('crmConfirm:yes', function() {
+          $scope.$apply(apply);
+        });
       };
     }
   });

@@ -79,6 +79,14 @@ class Compiler {
   private $references = [];
 
   /**
+   * Comparisons of an option field with a text value, checked against the
+   * option list by the caller (see OptionCheck).
+   *
+   * @var array
+   */
+  private $optionChecks = [];
+
+  /**
    * @var bool
    */
   private $timeRelative = FALSE;
@@ -121,7 +129,8 @@ class Compiler {
         throw new FormulaException("Unknown return type '$returnType'.");
       }
       if (!Type::isAssignable($type, $returnType)) {
-        throw FormulaException::at("The formula produces $type but the field returns $returnType.", $ast);
+        throw FormulaException::at("The formula produces $type but the field returns $returnType.", $ast)
+          ->withHint("Set Returns to Automatic, or to a type that fits $type.");
       }
     }
     else {
@@ -140,6 +149,7 @@ class Compiler {
       'dependencies' => array_values($this->dependencies),
       'derived_refs' => array_values(array_unique($this->derivedRefs)),
       'references' => array_values($this->references),
+      'option_checks' => $this->optionChecks,
     ];
   }
 
@@ -174,11 +184,13 @@ class Compiler {
    */
   public function optionLabel(Node $fieldNode, string $suffix): string {
     if ($fieldNode->kind !== 'field') {
-      throw FormulaException::at('OPTION_LABEL() needs a field reference, e.g. OPTION_LABEL({financial_type_id}).', $fieldNode);
+      throw FormulaException::at('OPTION_LABEL() needs a field reference, e.g. OPTION_LABEL({financial_type_id}).', $fieldNode)
+        ->withHint('Or add :label to the field instead: {financial_type_id:label}.');
     }
     $resolved = $this->resolveField($fieldNode);
     if (empty($resolved['field']['has_options'])) {
-      throw FormulaException::at("{" . $fieldNode->value . "} has no option list, so it has no labels.", $fieldNode);
+      throw FormulaException::at("{" . $fieldNode->value . "} has no option list, so it has no labels.", $fieldNode)
+        ->withHint('Only fields with a list of choices (statuses, types...) have :name and :label. Remove the suffix: {' . $fieldNode->value . '}.');
     }
     $fieldKey = $this->fieldKey($resolved['path']);
     $key = count($this->options);
@@ -197,7 +209,8 @@ class Compiler {
 
   private function resolveField(Node $node): array {
     if ($this->selfName !== NULL && $node->value === $this->selfName) {
-      throw FormulaException::at("A field cannot reference itself ({" . $node->value . "}).", $node);
+      throw FormulaException::at("A field cannot reference itself ({" . $node->value . "}).", $node)
+        ->withHint('Use the fields this value is calculated from instead.');
     }
     $resolved = $this->resolver->resolve($this->entity, $node->value, $node);
     $node->path = $resolved['path'];
@@ -326,6 +339,10 @@ class Compiler {
       case '<=':
       case '>=':
         $this->checkComparable($lt, $rt, $node);
+        if ($op === '=' || $op === '!=') {
+          $this->recordOptionCheck($node->args[0], $node->args[1]);
+          $this->recordOptionCheck($node->args[1], $node->args[0]);
+        }
         $node->type = Type::BOOLEAN;
         $sqlOp = ($op === '!=') ? '<>' : $op;
         return ["($l $sqlOp $r)", Type::BOOLEAN];
@@ -384,7 +401,9 @@ class Compiler {
     $def = FunctionRegistry::get($node->value);
     if (!$def) {
       $known = implode(', ', array_keys(FunctionRegistry::all()));
-      throw FormulaException::at("Unknown function {$node->value}(). Available functions: $known", $node);
+      $close = Suggest::closest($node->value, array_fill_keys(array_keys(FunctionRegistry::all()), NULL), 2);
+      throw FormulaException::at("Unknown function {$node->value}(). Available functions: $known", $node)
+        ->withHint($close ? 'Did you mean ' . Suggest::orList(array_map(fn($n) => "$n()", $close)) . '? The Functions list shows each one with an example.' : 'The Functions list shows every function with an example.');
     }
     $count = count($node->args);
     if ($count < $def['min'] || $count > $def['max']) {
@@ -397,7 +416,8 @@ class Compiler {
       else {
         $expect = sprintf('%d to %d arguments', $def['min'], $def['max']);
       }
-      throw FormulaException::at("{$node->value}() takes $expect; got $count. Usage: {$def['signature']}", $node);
+      throw FormulaException::at("{$node->value}() takes $expect; got $count. Usage: {$def['signature']}", $node)
+        ->withHint(isset($def['example']) ? "Example: {$def['example']}" : NULL);
     }
 
     $sql = [];
@@ -424,6 +444,13 @@ class Compiler {
       $this->timeRelative = TRUE;
     }
 
+    if ($node->value === 'CASE' && count($node->args) >= 3) {
+      // CASE(expression, value1, result1, value2, result2, ..., [else])
+      for ($i = 1; $i + 1 < count($node->args); $i += 2) {
+        $this->recordOptionCheck($node->args[0], $node->args[$i]);
+      }
+    }
+
     $returns = $def['returns'];
     $type = ($returns instanceof \Closure) ? $returns($types) : $returns;
     $node->type = $type;
@@ -434,20 +461,23 @@ class Compiler {
     switch ($kind) {
       case 'Numeric':
         if (!Type::isNumeric($type)) {
-          throw FormulaException::at("Argument $position of $fn() must be a number; got $type.", $arg);
+          throw FormulaException::at("Argument $position of $fn() must be a number; got $type.", $arg)
+            ->withHint(($arg->kind === 'string' && is_numeric($arg->value)) ? "Remove the quotes: $arg->value, not \"$arg->value\"." : 'Use a number, a number field such as {total_amount}, or a calculation.');
         }
         break;
 
       case 'Date':
         if (!Type::isDate($type)) {
           $hint = ($arg->kind === 'string') ? ' Write date literals as DATE(year, month, day).' : '';
-          throw FormulaException::at("Argument $position of $fn() must be a date; got $type.$hint", $arg);
+          throw FormulaException::at("Argument $position of $fn() must be a date; got $type.$hint", $arg)
+            ->withHint('Use a date field such as {receive_date}, TODAY(), or DATE(2026, 1, 31).');
         }
         break;
 
       case 'Boolean':
         if (!(Type::isNumeric($type))) {
-          throw FormulaException::at("Argument $position of $fn() must be a condition; got $type.", $arg);
+          throw FormulaException::at("Argument $position of $fn() must be a condition; got $type.", $arg)
+            ->withHint('Use a comparison such as {total_amount} > 100 or {status_id:name} = "Completed", or a Yes/No field.');
         }
         break;
     }
@@ -455,7 +485,8 @@ class Compiler {
 
   private function requireNumeric(string $lt, string $rt, Node $node, string $hint = ''): void {
     if (!Type::isNumeric($lt) || !Type::isNumeric($rt)) {
-      throw FormulaException::at(trim("Operator {$node->value} needs numbers; got $lt and $rt. $hint"), $node);
+      throw FormulaException::at(trim("Operator {$node->value} needs numbers; got $lt and $rt. $hint"), $node)
+        ->withHint(($lt === Type::STRING || $rt === Type::STRING) ? 'To join text use &, e.g. {first_name} & " " & {last_name}. A number in quotes is text: write 100, not "100".' : NULL);
     }
   }
 
@@ -470,11 +501,41 @@ class Compiler {
       return;
     }
     if (($a === Type::STRING) !== ($b === Type::STRING) && (Type::isStrictlyDate($a) || Type::isStrictlyDate($b))) {
-      throw FormulaException::at("Cannot compare $a with $b. Write date literals as DATE(year, month, day).", $node);
+      throw FormulaException::at("Cannot compare $a with $b. Write date literals as DATE(year, month, day).", $node)
+        ->withHint('Example: {receive_date} >= DATE(2026, 1, 1).');
     }
     if (Type::isStrictlyDate($a) !== Type::isStrictlyDate($b)) {
-      throw FormulaException::at("Cannot compare $a with $b.", $node);
+      throw FormulaException::at("Cannot compare $a with $b.", $node)
+        ->withHint('Compare like with like: numbers with numbers, text with text, dates with dates.');
     }
+  }
+
+  /**
+   * Remember {field:name} = "value" so the value can be checked against the
+   * field's options (unknown values make the comparison silently false).
+   * Also {status_id} = "Completed": the plain field holds the option ID
+   * (suffix 'id'), so text that isn't an ID never matches.
+   */
+  private function recordOptionCheck(Node $field, Node $value): void {
+    if ($field->kind !== 'field' || $value->kind !== 'string' || empty($field->path)) {
+      return;
+    }
+    $suffix = $field->suffix;
+    if ($suffix === NULL && !empty($field->meta['has_options']) && !is_numeric($value->value)) {
+      $suffix = 'id';
+    }
+    if (!in_array($suffix, ['name', 'label', 'id'], TRUE)) {
+      return;
+    }
+    $this->optionChecks[] = [
+      'entity' => $this->references[$field->path]['entity'] ?? $this->entity,
+      'field' => $field->meta['name'] ?? $field->path,
+      'suffix' => $suffix,
+      'ref' => $field->value . ($field->suffix ? ':' . $field->suffix : ''),
+      'value' => (string) $value->value,
+      'line' => $value->line,
+      'column' => $value->column,
+    ];
   }
 
 }

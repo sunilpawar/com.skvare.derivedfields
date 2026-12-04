@@ -31,14 +31,16 @@
           load(id);
         }
         else {
+          // The formula guide links here with a ready-made formula.
+          var search = $location.search();
           ctrl.field = {
-            label: '',
+            label: search.label || '',
             name: '',
             description: '',
-            entity: $location.search().entity || 'Contact',
+            entity: search.entity || 'Contact',
             type: 'formula',
             storage: 'virtual',
-            expression: '',
+            expression: search.formula || '',
             rollup_definition: {aggregate: 'SUM', filters: [], window: {period: 'all_time'}},
             return_type: '',
             blank_mode: 'propagate',
@@ -46,6 +48,7 @@
           };
           ctrl.original = null;
           ctrl.loading = false;
+          ctrl.onLabelChange();
           watch();
         }
       };
@@ -197,9 +200,14 @@
       }
 
       // Stable reference: a new [] per digest would loop the one-way binding.
+      // Stable empty arrays: these feed one-way bindings watched by reference.
       var NO_ERRORS = [];
+      var NO_WARNINGS = [];
       ctrl.formulaErrors = function() {
         return (ctrl.validation && !ctrl.validation.valid) ? ctrl.validation.errors : NO_ERRORS;
+      };
+      ctrl.formulaWarnings = function() {
+        return (ctrl.validation && ctrl.validation.valid && ctrl.validation.warnings) ? ctrl.validation.warnings : NO_WARNINGS;
       };
 
       ctrl.inferredLabel = function() {

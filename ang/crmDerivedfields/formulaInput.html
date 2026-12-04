@@ -1,13 +1,16 @@
 <div class="df-formula">
-  <div class="df-formula-toolbar btn-group btn-group-xs">
+  <div class="df-formula-toolbar btn-group btn-group-xs" role="toolbar">
     <button type="button" class="btn btn-default" ng-class="{active: $ctrl.panel === 'fields'}" ng-click="$ctrl.togglePanel('fields')">
       <i class="crm-i fa-list-ul" aria-hidden="true"></i> {{:: ts('Insert field') }}
     </button>
     <button type="button" class="btn btn-default" ng-class="{active: $ctrl.panel === 'functions'}" ng-click="$ctrl.togglePanel('functions')">
       <i class="crm-i fa-superscript" aria-hidden="true"></i> {{:: ts('Functions') }}
     </button>
+    <button type="button" class="btn btn-default" ng-class="{active: $ctrl.panel === 'examples'}" ng-click="$ctrl.togglePanel('examples')">
+      <i class="crm-i fa-magic" aria-hidden="true"></i> {{:: ts('Examples') }}
+    </button>
     <button type="button" class="btn btn-default" ng-class="{active: $ctrl.panel === 'help'}" ng-click="$ctrl.togglePanel('help')">
-      <i class="crm-i fa-question-circle" aria-hidden="true"></i> {{:: ts('Syntax') }}
+      <i class="crm-i fa-question-circle" aria-hidden="true"></i> {{:: ts('Help') }}
     </button>
   </div>
 
@@ -15,17 +18,25 @@
     <div class="df-formula-backdrop" aria-hidden="true"><div class="df-formula-highlights" ng-bind-html="$ctrl.highlighted"></div></div>
     <textarea class="df-formula-text" ng-model="$ctrl.formula" spellcheck="false" autocomplete="off"
       rows="6" placeholder="{{ $ctrl.placeholder }}"
-      ng-change="$ctrl.onInput()" ng-keydown="$ctrl.onKeydown($event)" ng-keyup="($event.key === 'ArrowLeft' || $event.key === 'ArrowRight') && $ctrl.onInput()"
+      ng-change="$ctrl.onInput()" ng-keydown="$ctrl.onKeydown($event)" ng-keyup="($event.key === 'ArrowLeft' || $event.key === 'ArrowRight' || $event.key === 'Home' || $event.key === 'End') && $ctrl.onInput()"
       ng-click="$ctrl.onInput()" ng-blur="$ctrl.onBlur()"
       aria-label="{{:: ts('Formula') }}"></textarea>
     <ul class="df-suggestions" ng-if="$ctrl.suggestions.length" role="listbox">
       <li ng-repeat="s in $ctrl.suggestions" ng-class="{active: $index === $ctrl.active}" role="option"
         ng-mousedown="$event.preventDefault(); $ctrl.accept(s)" ng-mouseenter="$ctrl.active = $index">
-        <i class="crm-i" ng-class="s.kind === 'field' ? (s.fk ? 'fa-link' : 'fa-tag') : 'fa-superscript'" aria-hidden="true"></i>
+        <i class="crm-i" ng-class="s.kind === 'field' ? (s.fk ? 'fa-link' : 'fa-tag') : (s.kind === 'value' ? 'fa-list' : 'fa-superscript')" aria-hidden="true"></i>
         <strong>{{ s.label }}</strong>
         <span class="df-suggestion-detail">{{ s.detail }}</span>
       </li>
     </ul>
+  </div>
+
+  <!-- Argument hint for the function around the caret -->
+  <div class="df-fn-hint" ng-if="$ctrl.fnHint" aria-live="polite">
+    <code><span ng-repeat="p in $ctrl.fnHint.parts" ng-class="{'df-fn-arg-current': p.current}">{{ p.text }}</span></code>
+    <span class="df-fn-hint-desc">{{ $ctrl.fnHint.fn.description }}</span>
+    <span class="text-danger" ng-if="$ctrl.fnHint.tooMany">{{:: ts('Too many arguments.') }}</span>
+    <div ng-if="$ctrl.fnHint.fn.example"><small>{{:: ts('Example:') }} <code>{{ $ctrl.fnHint.fn.example }}</code></small></div>
   </div>
 
   <div class="df-formula-errors" ng-if="$ctrl.errors.length">
@@ -33,6 +44,15 @@
       <i class="crm-i fa-exclamation-triangle" aria-hidden="true"></i>
       {{ error.message }}
       <span ng-if="error.line" class="df-error-pos">{{ ts('line %1, column %2', {1: error.line, 2: error.column}) }}</span>
+      <div class="df-error-hint" ng-if="error.hint"><i class="crm-i fa-lightbulb-o" aria-hidden="true"></i> {{ error.hint }}</div>
+    </div>
+  </div>
+  <div class="df-formula-errors" ng-if="!$ctrl.errors.length && $ctrl.warnings.length">
+    <div class="alert alert-warning" ng-repeat="warning in $ctrl.warnings" ng-click="$ctrl.goToError(warning)" role="status">
+      <i class="crm-i fa-exclamation-circle" aria-hidden="true"></i>
+      {{ warning.message }}
+      <span ng-if="warning.line" class="df-error-pos">{{ ts('line %1, column %2', {1: warning.line, 2: warning.column}) }}</span>
+      <div class="df-error-hint" ng-if="warning.hint"><i class="crm-i fa-lightbulb-o" aria-hidden="true"></i> {{ warning.hint }}</div>
     </div>
   </div>
 
@@ -45,6 +65,7 @@
       </li>
     </ol>
     <input type="search" class="form-control input-sm" ng-model="$ctrl.picker.filter" placeholder="{{:: ts('Filter fields') }}">
+    <p class="help-block">{{:: ts('Click a field to insert it. For fields with a list of choices, insert :name (to compare) or :label (to show), or open Values to insert a ready comparison.') }}</p>
     <div class="df-panel-list">
       <div class="df-panel-item" ng-repeat="field in $ctrl.picker.fields | filter:$ctrl.pickerMatches">
         <a href ng-click="$ctrl.pickField(field)" title="{{ field.name }}">
@@ -53,10 +74,27 @@
           <span class="badge" ng-if="field.derived || field.calculated">{{:: ts('derived') }}</span>
           <small class="text-muted">{{ field.data_type }}</small>
         </a>
-        <a href class="df-panel-action" ng-if="field.options" ng-click="$ctrl.pickField(field, 'label')" title="{{:: ts('Insert the option label') }}">:label</a>
         <a href class="df-panel-action" ng-if="field.fk_entity && $ctrl.picker.path.length < 5" ng-click="$ctrl.drill(field)" title="{{:: ts('Fields of the linked record') }}">
           {{ field.fk_entity }} <i class="crm-i fa-chevron-right" aria-hidden="true"></i>
         </a>
+        <a href class="df-panel-action" ng-if="field.options" ng-click="$ctrl.toggleValues(field)" title="{{:: ts('Show the choices and insert a comparison') }}">
+          {{:: ts('Values') }} <i class="crm-i" ng-class="$ctrl.picker.valuesFor === field.name ? 'fa-caret-up' : 'fa-caret-down'" aria-hidden="true"></i>
+        </a>
+        <a href class="df-panel-action" ng-if="field.options" ng-click="$ctrl.pickField(field, 'label')" title="{{:: ts('Insert the option label, for display') }}">:label</a>
+        <a href class="df-panel-action" ng-if="field.options" ng-click="$ctrl.pickField(field, 'name')" title="{{:: ts('Insert the option name, for comparisons') }}">:name</a>
+        <div class="df-values" ng-if="$ctrl.picker.valuesFor === field.name">
+          <input type="search" class="form-control input-sm" ng-if="field.options.length > 10" ng-model="$ctrl.picker.valueFilter" placeholder="{{:: ts('Filter values') }}">
+          <table class="table table-condensed">
+            <thead><tr><th>{{:: ts('Label') }}</th><th>{{:: ts('Name') }}</th><th>{{:: ts('ID') }}</th></tr></thead>
+            <tbody>
+              <tr ng-repeat="option in field.options | filter:$ctrl.valueMatches | limitTo:100">
+                <td><a href ng-click="$ctrl.pickValue(field, option)" title="{{:: ts('Insert a comparison with this value') }}">{{ option.label }}</a></td>
+                <td><code>{{ option.name }}</code></td>
+                <td>{{ option.id }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
@@ -64,30 +102,39 @@
   <!-- Function palette -->
   <div class="df-panel" ng-if="$ctrl.panel === 'functions'">
     <input type="search" class="form-control input-sm" ng-model="$ctrl.functionFilter" placeholder="{{:: ts('Filter functions') }}">
+    <p class="help-block">{{:: ts('Click a function to insert it, or its example to insert the whole example.') }}</p>
     <div class="df-panel-list">
-      <div ng-repeat="(category, fns) in $ctrl.functionsByCategory">
+      <div ng-repeat="(category, fns) in $ctrl.functionsByCategory" ng-if="$ctrl.categoryMatches(fns)">
         <h5>{{ category }}</h5>
         <div class="df-panel-item" ng-repeat="fn in fns | filter:$ctrl.functionMatches">
           <a href ng-click="$ctrl.pickFunction(fn)"><code>{{ fn.signature }}</code></a>
           <div class="description">
             {{ fn.description }}
-            <span ng-if="fn.time_relative" class="badge">{{:: ts('time-relative') }}</span>
-            <div ng-if="fn.example"><small>{{:: ts('Example:') }} <code>{{ fn.example }}</code></small></div>
+            <span ng-if="fn.time_relative" class="badge" title="{{:: ts('Uses the current date; stored values are refreshed on schedule.') }}">{{:: ts('time-relative') }}</span>
+            <div ng-if="fn.example"><small>{{:: ts('Example:') }} <a href ng-click="$ctrl.insertText(fn.example)" title="{{:: ts('Insert this example') }}"><code>{{ fn.example }}</code></a></small></div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Syntax help -->
+  <!-- Ready-made formulas -->
+  <div class="df-panel" ng-if="$ctrl.panel === 'examples'">
+    <p class="help-block" ng-if="$ctrl.recipes().length">{{:: ts('Start from a formula that works, then adapt it. "Use" replaces the current formula.') }}</p>
+    <p class="help-block" ng-if="!$ctrl.recipes().length">{{ ts('No ready-made examples for %1 records yet. See Help for how to build one.', {1: $ctrl.entity}) }}</p>
+    <div class="df-panel-list">
+      <div class="df-panel-item df-recipe" ng-repeat="recipe in $ctrl.recipes()">
+        <button type="button" class="btn btn-xs btn-default df-panel-action" ng-click="$ctrl.useRecipe(recipe)">{{:: ts('Use') }}</button>
+        <strong>{{ recipe.label }}</strong> <small class="text-muted">{{ recipe.return_type }}</small>
+        <div class="description">{{ recipe.description }}</div>
+        <code class="df-recipe-code">{{ recipe.expression }}</code>
+      </div>
+    </div>
+    <p ng-if="$ctrl.meta.guideUrl"><a ng-href="{{:: $ctrl.meta.guideUrl }}" target="_blank">{{:: ts('More examples in the formula guide') }} <i class="crm-i fa-external-link" aria-hidden="true"></i></a></p>
+  </div>
+
+  <!-- Help -->
   <div class="df-panel df-help" ng-if="$ctrl.panel === 'help'">
-    <ul>
-      <li>{{:: ts('Fields go in braces, using API4 names:') }} <code>{total_amount}</code>, <code>{contact_id.display_name}</code>, <code>{contact_id.address_primary.city}</code>, <code>{Donor_Info.Tier}</code>.</li>
-      <li>{{:: ts('Add :label to show an option label:') }} <code>{financial_type_id:label}</code>.</li>
-      <li>{{:: ts('Text in quotes:') }} <code>"Major"</code>. {{:: ts('Numbers:') }} <code>42</code>, <code>3.5</code>. {{:: ts('Dates:') }} <code>DATE(2026, 4, 1)</code>.</li>
-      <li>{{:: ts('Operators:') }} <code>+ - * /</code>, <code>&amp;</code> {{:: ts('(join text)') }}, <code>= != &lt; &gt; &lt;= &gt;=</code>, <code>AND OR NOT</code>, <code>x BETWEEN a AND b</code>.</li>
-      <li>{{:: ts('Dates: subtracting two dates gives days; date + number adds days.') }}</li>
-      <li>{{:: ts('Up to 5 levels of links and 10 linked records per formula.') }}</li>
-    </ul>
+    <crm-derivedfields-formula-help entity="$ctrl.entity" on-insert="$ctrl.insertText(text)"></crm-derivedfields-formula-help>
   </div>
 </div>

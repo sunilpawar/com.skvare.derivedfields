@@ -115,6 +115,23 @@ class Api4Schema implements SchemaInterface {
   /**
    * @inheritDoc
    */
+  public function listFields(string $entity): array {
+    $out = [];
+    foreach ($this->getFields($entity) as $name => $field) {
+      $out[$name] = $field['label'];
+    }
+    $normalized = Util::normalizeEntity($entity);
+    foreach (Registry::all() as $def) {
+      if ($def['entity'] === $normalized && !empty($def['is_active'])) {
+        $out[$def['name']] = $def['label'] ?? $def['name'];
+      }
+    }
+    return $out;
+  }
+
+  /**
+   * @inheritDoc
+   */
   public function getDerivedField(string $entity, string $name): ?array {
     $entity = Util::normalizeEntity($entity);
     $def = $this->pending["$entity.$name"] ?? Registry::getByName($entity, $name, FALSE);
