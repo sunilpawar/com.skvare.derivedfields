@@ -15,6 +15,18 @@ class CRM_Derivedfields_Upgrader extends \CRM_Extension_Upgrader_Base {
   }
 
   /**
+   * Add full_run_cursor (resumable full recomputes) and time_key (recompute
+   * time-relative fields when their dates change, not every hour).
+   */
+  public function upgrade_1002(): bool {
+    $this->ctx->log->info('Adding full_run_cursor and time_key to civicrm_derived_field');
+    $fields = (include E::path('schema/DerivedField.entityType.php'))['getFields']();
+    E::schema()->alterSchemaField('DerivedField', 'full_run_cursor', $fields['full_run_cursor'], 'AFTER `last_full_run_date`');
+    E::schema()->alterSchemaField('DerivedField', 'time_key', $fields['time_key'], 'AFTER `full_run_cursor`');
+    return TRUE;
+  }
+
+  /**
    * Remove the custom groups holding stored values, and the queue.
    *
    * Adopted custom fields (outside the owned groups) are made editable again.

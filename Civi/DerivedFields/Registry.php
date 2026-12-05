@@ -44,6 +44,14 @@ class Registry {
       $row['id'] = (int) $row['id'];
       $row['is_active'] = (bool) $row['is_active'];
       $row['is_time_relative'] = (bool) $row['is_time_relative'];
+      // Columns added by upgrade 1002 (absent until it runs). DAO rows give
+      // '' for SQL NULL.
+      if (array_key_exists('full_run_cursor', $row)) {
+        $row['full_run_cursor'] = ($row['full_run_cursor'] === '' || $row['full_run_cursor'] === NULL) ? NULL : (int) $row['full_run_cursor'];
+      }
+      if (array_key_exists('time_key', $row) && $row['time_key'] === '') {
+        $row['time_key'] = NULL;
+      }
       $row['custom_field_id'] = $row['custom_field_id'] ? (int) $row['custom_field_id'] : NULL;
       $row['compiled'] = $row['compiled_sql'] ? json_decode($row['compiled_sql'], TRUE) : NULL;
       $row['rollup'] = $row['rollup_definition'] ? json_decode($row['rollup_definition'], TRUE) : NULL;

@@ -233,6 +233,10 @@
       {{:: ts('Last full recompute:') }} <strong>{{ $ctrl.field.last_full_run_date || ts('never') }}</strong>.
       <a ng-href="{{ $ctrl.runsUrl() }}">{{:: ts('Run log') }}</a>
     </p>
+    <p class="help-block" ng-if="$ctrl.field.full_run_cursor">
+      <i class="crm-i fa-hourglass-half" aria-hidden="true"></i>
+      {{ ts('A full recompute is part way through (up to record %1). The scheduled job continues it on its next run.', {1: $ctrl.field.full_run_cursor}) }}
+    </p>
     <button type="button" class="btn btn-default" ng-click="$ctrl.dryRun()"><i class="crm-i fa-eye" aria-hidden="true"></i> {{:: ts('Dry run') }}</button>
     <button type="button" class="btn btn-default" ng-click="$ctrl.recompute()" ng-disabled="$ctrl.recomputing || $ctrl.dirty"><i class="crm-i fa-refresh" aria-hidden="true"></i> {{:: ts('Recompute now') }}</button>
     <table class="table table-condensed df-results" ng-if="$ctrl.recomputeResult">

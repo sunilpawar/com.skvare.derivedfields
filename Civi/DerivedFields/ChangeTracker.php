@@ -170,11 +170,24 @@ class ChangeTracker {
   // ----------------------------------------------------------------- Hooks
 
   /**
-   * hook_civicrm_pre: remember the parent of a rollup child that is about to
-   * be edited (it may move to another parent) or deleted (afterwards we can
-   * no longer look it up).
+   * hook_civicrm_pre: remember the parents a rollup counts a record under
+   * before it is edited (it may move to another parent) or deleted
+   * (afterwards it can no longer be looked up). They are recomputed with
+   * the rest of the request's changes.
+   *
+   * - The rollup's own child (e.g. a line item): its current parent.
+   * - A record the child's link passes through (e.g. the contribution in
+   *   LineItem "contribution_id.contact_id"): the parents of its children.
+   *   On edit only when the next part of the link is being saved (e.g.
+   *   contact_id): nothing else can move them.
+   *
+   * @param string $op
+   * @param string|null $objectName
+   * @param int|null $id
+   * @param array|null $params
+   *   The values being saved; on delete, usually the record.
    */
-  public static function onPre(string $op, ?string $objectName, $id): void {
+  public static function onPre(string $op, ?string $objectName, $id, $params = []): void {
     if (self::$flushing || !$id || !in_array($op, ['edit', 'delete'], TRUE) || self::isDeferred()) {
       return;
     }
@@ -182,20 +195,91 @@ class ChangeTracker {
     if (!$entity || !self::isTracked($entity)) {
       return;
     }
+    $params = is_array($params) ? $params : [];
+    $seen = [];
     foreach (self::dependencyMap()[$entity] as $dep) {
+      $key = $dep['field_id'] . '|' . $dep['via'];
+      if (isset($seen[$key])) {
+        continue;
+      }
+      $seen[$key] = TRUE;
       $def = Registry::get($dep['field_id']);
-      if (!$def || $def['type'] !== 'rollup' || $dep['via'] !== '' || empty($def['compiled']['definition'])) {
+      if (!$def || $def['type'] !== 'rollup' || empty($def['compiled']['definition'])) {
         continue;
       }
       $rollup = $def['compiled']['definition'];
-      if ($rollup['child'] !== $entity) {
+      if ($dep['via'] === '') {
+        if ($rollup['child'] !== $entity) {
+          continue;
+        }
+        $childIds = self::childIdsBeforeWrite($entity, $op, (int) $id, $params);
+      }
+      else {
+        $childIds = self::childIdsThroughLink($rollup, $dep['via'], $op, (int) $id, $params);
+        if ($childIds === NULL) {
+          // Too many children to list: recompute every record of the field.
+          RecomputeQueue::enqueue([(int) $def['id'] => NULL], 'change');
+          continue;
+        }
+      }
+      if (!$childIds) {
         continue;
       }
-      foreach (self::linkValues($rollup['child'], $rollup['link'], [(int) $id]) as $parentId) {
+      foreach (self::linkValues($rollup['child'], $rollup['link'], $childIds) as $parentId) {
         self::$parents[$def['id']][$parentId] = TRUE;
       }
       self::registerFlush();
     }
+  }
+
+  /**
+   * IDs of the rollup child records about to be written.
+   *
+   * CRM_Price_BAO_LineItem::deleteLineItems() calls the delete hook with
+   * the ID of the contribution, membership or participant whose line items
+   * it then deletes in one query (and calls no post hook). The line items
+   * it is about to delete are those with that entity_id.
+   *
+   * @return int[]
+   */
+  private static function childIdsBeforeWrite(string $entity, string $op, int $id, array $params): array {
+    $ids = [$id];
+    if ($entity === 'LineItem' && $op === 'delete' && empty($params['id'])) {
+      $dao = \CRM_Core_DAO::executeQuery("SELECT id FROM civicrm_line_item WHERE entity_id = %1 AND entity_table IN ('civicrm_contribution', 'civicrm_membership', 'civicrm_participant')", [
+        1 => [$id, 'Integer'],
+      ]);
+      while ($dao->fetch()) {
+        $ids[] = (int) $dao->id;
+      }
+    }
+    return array_values(array_unique($ids));
+  }
+
+  /**
+   * IDs of rollup children whose link passes through a record about to be
+   * written, when the write can change the parent they link to.
+   *
+   * @param array $rollup
+   *   Compiled rollup definition.
+   * @param string $via
+   *   Path from the child to the record (e.g. contribution_id).
+   *
+   * @return int[]|null
+   *   NULL when too many to list.
+   */
+  private static function childIdsThroughLink(array $rollup, string $via, string $op, int $id, array $params): ?array {
+    if (strpos($rollup['link'], $via . '.') !== 0) {
+      // The record supplies a value being aggregated, not the link: the
+      // child keeps its parent, and the post-write recompute covers it.
+      return [];
+    }
+    if ($op === 'edit') {
+      $next = explode('.', substr($rollup['link'], strlen($via) + 1))[0];
+      if (!array_key_exists($next, $params)) {
+        return [];
+      }
+    }
+    return self::lookup($rollup['child'], $via, [$id]);
   }
 
   /**

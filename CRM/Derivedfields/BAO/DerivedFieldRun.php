@@ -25,6 +25,7 @@ class CRM_Derivedfields_BAO_DerivedFieldRun extends CRM_Derivedfields_DAO_Derive
     return [
       'running' => E::ts('Running'),
       'success' => E::ts('Success'),
+      'partial' => E::ts('Unfinished (continues on the next scheduled run)'),
       'error' => E::ts('Error'),
     ];
   }
@@ -57,6 +58,32 @@ class CRM_Derivedfields_BAO_DerivedFieldRun extends CRM_Derivedfields_DAO_Derive
       3 => [$rows, 'Integer'],
       4 => [$error === NULL ? '' : mb_substr($error, 0, 60000), 'String'],
     ]));
+  }
+
+  /**
+   * Log a finished run in one write.
+   *
+   * For change-driven runs, which are logged only when they fail or are
+   * slow (see \Civi\DerivedFields\StoredWriter::recompute()).
+   *
+   * @return int
+   *   The run ID.
+   */
+  public static function record(int $fieldId, string $trigger, string $scope, ?int $records, string $status, int $rows, int $seconds, ?string $error = NULL): int {
+    return \Civi\DerivedFields\Util::withoutChangeLog(function () use ($fieldId, $trigger, $scope, $records, $status, $rows, $seconds, $error): int {
+      CRM_Core_DAO::executeQuery('INSERT INTO civicrm_derived_field_run (derived_field_id, run_trigger, scope, records_requested, started, finished, status, rows_affected, error)
+        VALUES (%1, %2, %3, %4, DATE_SUB(NOW(), INTERVAL %5 SECOND), NOW(), %6, %7, %8)', [
+          1 => [$fieldId, 'Integer'],
+          2 => [$trigger, 'String'],
+          3 => [$scope, 'String'],
+          4 => [$records ?? 0, 'Integer'],
+          5 => [max(0, $seconds), 'Integer'],
+          6 => [$status, 'String'],
+          7 => [$rows, 'Integer'],
+          8 => [$error === NULL ? '' : mb_substr($error, 0, 60000), 'String'],
+        ]);
+      return (int) CRM_Core_DAO::singleValueQuery('SELECT LAST_INSERT_ID()');
+    });
   }
 
   /**

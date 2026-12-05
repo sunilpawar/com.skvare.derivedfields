@@ -117,7 +117,7 @@ Contact, Number:        AGE({birth_date})
 Contribution, Text:     {contact_id.display_name} & " / " & {financial_type_id:label}
 ```
 
-Fields using `TODAY()`, `NOW()`, `AGE()` without a second date, or a rollup date window are marked **time-relative** automatically, and the scheduled job refreshes them (hourly by default).
+Fields using `TODAY()`, `NOW()`, `AGE()` without a second date, or a rollup date window are marked **time-relative** automatically, and the scheduled job refreshes them when the dates they use change: once a day for `TODAY()` or `AGE()`, once a year for a "this fiscal year" window. Fields using `NOW()` are refreshed every hour (configurable).
 
 ## Rollups
 
@@ -167,8 +167,8 @@ cv api4 DerivedField.explainValue '{"id": 5, "entityId": 12, "limit": 50, "offse
 
 | Trigger | When | Scope |
 | --- | --- | --- |
-| On change | After the transaction commits (`hook_civicrm_postCommit`), for any source record in the dependency graph, plus `hook_civicrm_custom` and contact merges | The changed records' dependents; for rollups, the parent records (captured before a child is edited or deleted) |
-| Scheduled | Every cron run drains the queue; time-relative fields every hour; every stored field every 24 hours | Whole table, in batches |
+| On change | After the transaction commits (`hook_civicrm_postCommit`), for any source record in the dependency graph, plus `hook_civicrm_custom` and contact merges | The changed records' dependents; for rollups, the parent records (captured before a child is edited or deleted, or before a record the child links through is moved or deleted) |
+| Scheduled | Every cron run drains the queue, continues unfinished full recomputes and recomputes changed definitions; time-relative fields when their dates change; every stored field every 24 hours | Whole table, in batches |
 | On demand | **Recompute** in the field list or editor, **Save and Recompute**, `DerivedField.recompute` | One field, several, or all; optionally specific records; `dryRun` reports the SQL and the rows that would change |
 
 Changes are de-duplicated per request: an import touching one contact 40 times recomputes it once. Up to 200 affected values (configurable) are recomputed at the end of the request; larger changes go to the queue for the scheduled job. Fields that read other derived fields are updated afterwards, in dependency order.
@@ -176,6 +176,12 @@ Changes are de-duplicated per request: an import touching one contact 40 times r
 Switching a field between stored and virtual automatically rebuilds its dependent formulas and rollups, including indirect dependents, and queues stored dependents for recalculation.
 
 Recomputes are set-based. Each batch of 5,000 IDs runs one SELECT through APIv4 into a temporary table, then one UPDATE of changed rows and one INSERT of new ones. Unchanged rows are never rewritten.
+
+**Time limit and resuming.** The scheduled job stops at its time limit (240 seconds by default), between batches. A full recompute that runs out of time saves the last record it wrote (*Full Recompute Progress* on the definition, shown in the editor) and the next run continues from there, so a field over a million records finishes in a few cron runs instead of starting again each time. Its dependent fields are recomputed once it completes. Saving the definition starts a new pass from the first record. Only one scheduled run works at a time: a run that starts while another is still working does nothing.
+
+**When time-relative fields are recomputed.** Each full recompute of a time-relative field records the dates it used (*Dates Used*: the date for `TODAY()` and `AGE()`, the fiscal year settings, the range of a rollup date window). The scheduled job recomputes the field when those change. Fields using `NOW()`, raw SQL fields, and fields reading other derived fields have no such key and are recomputed every *Time-relative recompute interval* as before.
+
+**Run log.** Scheduled, queued, manual and definition-save recomputes are logged. Recomputes of a few records after every save are logged only when they fail or take longer than 2 seconds, so saving a record does not also write three bookkeeping rows per field. An unfinished full recompute is logged as *Unfinished (continues on the next scheduled run)*.
 
 Failed queue jobs are retried with increasing delays (60, 120, 240, and 480 seconds). After five failed attempts, work is retained in a failed-job queue. The **Import / Export** page shows the failed count and a **Retry failed jobs** button; the run log contains the calculation errors. Manual retry moves up to 1,000 jobs back to the scheduled queue. A dependent is not written after an upstream failure in the same recompute run.
 
@@ -218,7 +224,7 @@ Virtual fields are ordinary APIv4 fields on their entity: `Contribution.get` wit
 
 ## Upgrading from alpha1
 
-Run the extension database upgrades after updating the code (`cv updb`, or the Extensions upgrade screen). Revision 1001 rebuilds active formula/rollup metadata and queues stored fields for recalculation. Custom field IDs and existing references are preserved. Disabled definitions are recompiled when enabled; raw SQL definitions are left unchanged.
+Run the extension database upgrades after updating the code (`cv updb`, or the Extensions upgrade screen). Revision 1002 adds the columns for resuming full recomputes and for when time-relative fields are due; until it runs, the scheduled job works as before. Revision 1001 rebuilds active formula/rollup metadata and queues stored fields for recalculation. Custom field IDs and existing references are preserved. Disabled definitions are recompiled when enabled; raw SQL definitions are left unchanged.
 
 If a definition cannot compile (for example, a referenced custom field was deleted), the upgrade logs its ID, name and error in the CiviCRM log and continues with independent definitions. The broken definition and any dependents that cannot be rebuilt retain their previous metadata. Repair and re-save those definitions before recomputing them.
 
@@ -256,7 +262,7 @@ Formula and rollup inputs do not become arbitrary SQL. The optional raw-SQL type
 | Defer on-change recomputes | off | Skip on-change work; rely on the scheduled job |
 | During imports | Queue for the scheduled job | Imports only note changed records; cron recomputes them. Or *Recompute immediately* |
 | Record stored values in the change log | off | With CiviCRM logging on, also write stored-value changes to `log_*` tables |
-| Time-relative recompute interval | 1 hour | For fields using TODAY(), NOW(), AGE() or a date window |
+| Time-relative recompute interval | 1 hour | For time-relative fields whose dates cannot be tracked: NOW(), raw SQL, or reading another derived field. Others are recomputed when their dates change |
 | Full recompute interval | 24 hours | Every stored field |
 | FISCAL_YEAR() numbering | start | Year the fiscal year starts or ends |
 | Full-scan warning threshold | 100,000 rows | EXPLAIN warning in the editor |
@@ -267,7 +273,7 @@ Formula and rollup inputs do not become arbitrary SQL. The optional raw-SQL type
 
 - Formulas read the record and its parents. Aggregating children is the rollup type's job, and formulas can't write to other records (use CiviRules).
 - Stored values are written with SQL, so they do not fire `hook_civicrm_custom` or CiviRules "custom data changed" triggers.
-- Changes made outside CiviCRM's hooks (direct SQL, some core bulk operations) are caught by the next scheduled full recompute, not immediately.
+- Changes made outside CiviCRM's hooks (direct SQL, some core bulk operations) are caught by the next scheduled full recompute, not immediately. One exception is handled: core's bulk delete of a contribution's, membership's or participant's line items (`CRM_Price_BAO_LineItem::deleteLineItems()`), which calls the delete hook with the parent record's ID and no post hook; the line items it is about to delete are looked up from that ID.
 - Stored text values are limited to 255 characters.
 - A Synopsis JSON migration wizard is not included yet. Install the starter pack and adopt existing fields instead.
 
@@ -290,8 +296,8 @@ tests/                        Golden-file, compiler, injection and end-to-end te
 Run the compiler tests (no CiviCRM or PHPUnit needed):
 
 ```bash
-php tests/bin/run-formula-tests.php            # 269 golden cases + unit, injection and guide tests
-php tests/bin/run-runtime-tests.php            # queue failures, retries and dependency failure handling
+php tests/bin/run-formula-tests.php            # 269 golden cases + unit, injection, guide and time-key tests
+php tests/bin/run-runtime-tests.php            # queue failures, retries, dependency failures, time limit and resume
 node tests/bin/run-editor-tests.js             # numeric/text/blank comparisons in Test results
 php tests/bin/run-formula-tests.php --update   # re-record golden.json after an intended change; review the diff
 php tests/bin/build-formula-guide.php          # regenerate the function and example tables in docs/FORMULAS.md

@@ -114,7 +114,9 @@ class RecomputeQueue {
       $errors = [];
       try {
         // NULL IDs mean a full recompute; run() handles both and propagates.
-        foreach (Recomputer::run($work, 'queue') as $fid => $rows) {
+        // With the deadline, a full recompute stops between batches and
+        // saves its progress for the scheduled job to continue.
+        foreach (Recomputer::run($work, 'queue', $deadline) as $fid => $rows) {
           $summary['fields'][$fid] = $rows;
           if (is_string($rows) && strpos($rows, 'error: ') === 0) {
             $errors[] = "$fid: $rows";

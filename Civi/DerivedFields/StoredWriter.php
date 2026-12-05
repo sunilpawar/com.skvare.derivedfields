@@ -21,7 +21,25 @@ use CRM_Derivedfields_ExtensionUtil as E;
 class StoredWriter {
 
   /**
+   * A change-driven recompute this slow or slower is written to the run log
+   * even when it succeeds.
+   */
+  const SLOW_CHANGE_SECONDS = 2;
+
+  /**
    * Recompute a stored field.
+   *
+   * A full recompute (all records) given a deadline stops between batches
+   * once the deadline has passed, after at least one batch. It saves the
+   * last record ID it wrote (full_run_cursor); the scheduled job continues
+   * after it, so a large site finishes a full pass over several runs instead
+   * of starting again each time.
+   *
+   * Change-driven recomputes of some records ('change', after every save)
+   * are only written to the run log, and to the definition's last-run
+   * columns, when they fail or are slow. Writing three bookkeeping rows per
+   * field for every saved record made every save update the same
+   * civicrm_derived_field rows.
    *
    * @param array $def
    *   Registry definition.
@@ -31,21 +49,37 @@ class StoredWriter {
    *   save, change, cron, manual or queue.
    * @param bool $dryRun
    *   Count the rows that would change without writing.
+   * @param int|null $deadline
+   *   Unix time. Full recomputes only: stop between batches after it.
+   * @param int|null $afterId
+   *   Full recomputes only: continue an unfinished pass after this record ID.
    *
    * @return array
-   *   rows_affected, batches, records, sql (of the first batch), status, run_id
+   *   rows_affected, batches, records, sql (of the first batch), status,
+   *   run_id, complete (FALSE when a full recompute stopped at the deadline),
+   *   last_id
    */
-  public static function recompute(array $def, ?array $ids = NULL, string $trigger = 'manual', bool $dryRun = FALSE): array {
+  public static function recompute(array $def, ?array $ids = NULL, string $trigger = 'manual', bool $dryRun = FALSE, ?int $deadline = NULL, ?int $afterId = NULL): array {
     if ($def['storage'] !== 'stored' || empty($def['table_name']) || empty($def['column_name'])) {
       throw new \CRM_Core_Exception(E::ts('Derived field "%1" is not stored, or its custom field is missing.', [1 => $def['label']]));
     }
     $batchSize = max(100, (int) (\Civi::settings()->get('derivedfields_batch_size') ?: 5000));
     $full = ($ids === NULL);
-    $runId = $dryRun ? NULL : \CRM_Derivedfields_BAO_DerivedFieldRun::start($def['id'], $trigger, $full ? 'full' : 'partial', $full ? NULL : count($ids));
-    $result = ['rows_affected' => 0, 'batches' => 0, 'records' => 0, 'sql' => NULL, 'status' => 'success', 'run_id' => $runId];
+    // A full pass is always logged, and updates last_full_run_date.
+    $quiet = ($trigger === 'change' && !$dryRun && !$full);
+    $started = microtime(TRUE);
+    $runId = ($dryRun || $quiet) ? NULL : \CRM_Derivedfields_BAO_DerivedFieldRun::start($def['id'], $trigger, $full ? 'full' : 'partial', $full ? NULL : count($ids));
+    $result = ['rows_affected' => 0, 'batches' => 0, 'records' => 0, 'sql' => NULL, 'status' => 'success', 'run_id' => $runId, 'complete' => TRUE, 'last_id' => NULL];
+    if ($full && !$dryRun && $afterId === NULL) {
+      self::startFullPass($def);
+    }
 
     try {
-      foreach (self::batches($def['entity'], $ids, $batchSize) as $batch) {
+      foreach (self::batches($def['entity'], $ids, $batchSize, $full ? (int) $afterId : 0) as $batch) {
+        if ($full && $deadline !== NULL && $result['batches'] > 0 && time() >= $deadline) {
+          $result['complete'] = FALSE;
+          break;
+        }
         $selectSql = self::selectSql($def, $batch);
         if ($result['sql'] === NULL) {
           $result['sql'] = $selectSql;
@@ -53,21 +87,42 @@ class StoredWriter {
         $result['rows_affected'] += self::writeBatch($def, $selectSql, $dryRun);
         $result['batches']++;
         $result['records'] += count($batch);
+        $result['last_id'] = (int) end($batch);
       }
       if ($dryRun) {
         $result['status'] = 'dry_run';
       }
       else {
-        \CRM_Derivedfields_BAO_DerivedFieldRun::finish($runId, 'success', $result['rows_affected']);
-        self::markRun($def['id'], 'success', $result['rows_affected'], $full);
+        if (!$result['complete']) {
+          $result['status'] = 'partial';
+          self::saveCursor($def, $result['last_id']);
+        }
+        if ($runId) {
+          \CRM_Derivedfields_BAO_DerivedFieldRun::finish($runId, $result['status'], $result['rows_affected']);
+        }
+        elseif (microtime(TRUE) - $started >= self::SLOW_CHANGE_SECONDS) {
+          $result['run_id'] = \CRM_Derivedfields_BAO_DerivedFieldRun::record($def['id'], $trigger, $full ? 'full' : 'partial', $full ? NULL : count($ids), 'success', $result['rows_affected'], (int) ceil(microtime(TRUE) - $started));
+        }
+        if (!$quiet) {
+          self::markRun($def['id'], $result['status'], $result['rows_affected'], $full && $result['complete'], $def['compiled_hash'] ?? NULL);
+        }
       }
     }
     catch (\Throwable $e) {
       $result['status'] = 'error';
       $result['error'] = $e->getMessage();
       if (!$dryRun) {
-        \CRM_Derivedfields_BAO_DerivedFieldRun::finish($runId, 'error', $result['rows_affected'], $e->getMessage());
+        if ($runId) {
+          \CRM_Derivedfields_BAO_DerivedFieldRun::finish($runId, 'error', $result['rows_affected'], $e->getMessage());
+        }
+        else {
+          \CRM_Derivedfields_BAO_DerivedFieldRun::record($def['id'], $trigger, $full ? 'full' : 'partial', $full ? NULL : count($ids), 'error', $result['rows_affected'], (int) ceil(microtime(TRUE) - $started), $e->getMessage());
+        }
         self::markRun($def['id'], 'error', $result['rows_affected'], FALSE);
+        if ($full) {
+          // Let the scheduled job try a time-relative field again.
+          self::setRunState($def, ['time_key' => NULL]);
+        }
       }
       \Civi::log('derivedfields')->error('Derived field {name} recompute failed: {message}', [
         'name' => $def['name'],
@@ -79,11 +134,83 @@ class StoredWriter {
   }
 
   /**
+   * A full pass starts from the first record: remember the dates it uses.
+   *
+   * Saved before the pass rather than after: if the dates change while a
+   * long pass runs (e.g. over midnight on the first day of the fiscal year),
+   * the stored key no longer matches and the next scheduled run recomputes.
+   */
+  protected static function startFullPass(array $def): void {
+    if (!empty($def['is_time_relative'])) {
+      self::setRunState($def, ['time_key' => TimeKey::forDefinition($def)]);
+    }
+  }
+
+  /**
+   * A full pass stopped at its deadline: where to continue.
+   *
+   * Only while the definition is unchanged: a saved definition needs a new
+   * pass from the start (CRM_Derivedfields_BAO_DerivedField clears it).
+   */
+  protected static function saveCursor(array $def, ?int $lastId): void {
+    if ($lastId !== NULL && !empty($def['compiled_hash'])) {
+      self::setRunState($def, ['full_run_cursor' => $lastId], $def['compiled_hash']);
+    }
+  }
+
+  /**
+   * Write full_run_cursor / time_key, once upgrade 1002 has added them.
+   *
+   * @param array $def
+   * @param array $values
+   *   column => value (NULL allowed)
+   * @param string|null $hash
+   *   Only if the definition still has this compiled hash.
+   */
+  protected static function setRunState(array $def, array $values, ?string $hash = NULL): void {
+    if (empty($def['id'])) {
+      return;
+    }
+    $sets = [];
+    $params = [1 => [(int) $def['id'], 'Integer']];
+    $n = 2;
+    foreach ($values as $column => $value) {
+      // Registry rows carry the columns only once they exist.
+      if (!array_key_exists($column, $def)) {
+        continue;
+      }
+      if ($value === NULL) {
+        $sets[] = "`$column` = NULL";
+      }
+      else {
+        $sets[] = "`$column` = %$n";
+        $params[$n++] = [$value, is_int($value) ? 'Integer' : 'String'];
+      }
+    }
+    if (!$sets) {
+      return;
+    }
+    $where = 'id = %1';
+    if ($hash !== NULL) {
+      $where .= " AND compiled_hash = %$n";
+      $params[$n] = [$hash, 'String'];
+    }
+    Util::withoutChangeLog(fn() => \CRM_Core_DAO::executeQuery('UPDATE civicrm_derived_field SET ' . implode(', ', $sets) . " WHERE $where", $params));
+  }
+
+  /**
    * Split work into batches of primary keys.
+   *
+   * @param string $entity
+   * @param int[]|null $ids
+   *   NULL for every record.
+   * @param int $batchSize
+   * @param int $afterId
+   *   Every record: start after this ID.
    *
    * @return \Generator|int[][]
    */
-  public static function batches(string $entity, ?array $ids, int $batchSize): \Generator {
+  public static function batches(string $entity, ?array $ids, int $batchSize, int $afterId = 0): \Generator {
     if ($ids !== NULL) {
       $ids = array_values(array_unique(array_map('intval', $ids)));
       sort($ids);
@@ -93,7 +220,7 @@ class StoredWriter {
       return;
     }
     $table = CoreUtil::getTableName($entity);
-    $last = 0;
+    $last = $afterId;
     while (TRUE) {
       $chunk = \CRM_Core_DAO::executeQuery("SELECT id FROM `$table` WHERE id > %1 ORDER BY id LIMIT %2", [
         1 => [$last, 'Integer'],
@@ -198,17 +325,30 @@ class StoredWriter {
   /**
    * Record the outcome of a run on the definition.
    */
-  public static function markRun(int $fieldId, string $status, int $rows, bool $full): void {
+  public static function markRun(int $fieldId, string $status, int $rows, bool $full, ?string $hash = NULL): void {
     $sets = 'last_run_date = NOW(), last_run_status = %2, last_run_rows = %3';
-    if ($full && $status === 'success') {
-      $sets .= ', last_full_run_date = NOW(), needs_recompute = 0';
-    }
-    // Bookkeeping, not a change to the definition: keep it out of the change log.
-    Util::withoutChangeLog(fn() => \CRM_Core_DAO::executeQuery("UPDATE civicrm_derived_field SET $sets WHERE id = %1", [
+    $params = [
       1 => [$fieldId, 'Integer'],
       2 => [$status, 'String'],
       3 => [$rows, 'Integer'],
-    ]));
+    ];
+    if ($full && $status === 'success') {
+      if ($hash === NULL) {
+        $sets .= ', last_full_run_date = NOW(), needs_recompute = 0';
+      }
+      else {
+        // A definition saved while this pass ran (it can span several cron
+        // runs) still needs its own full recompute.
+        $sets .= ', last_full_run_date = IF(compiled_hash = %4, NOW(), last_full_run_date), needs_recompute = IF(compiled_hash = %4, 0, needs_recompute)';
+        $params[4] = [$hash, 'String'];
+      }
+      $def = Registry::get($fieldId);
+      if ($def && array_key_exists('full_run_cursor', $def)) {
+        $sets .= ', full_run_cursor = NULL';
+      }
+    }
+    // Bookkeeping, not a change to the definition: keep it out of the change log.
+    Util::withoutChangeLog(fn() => \CRM_Core_DAO::executeQuery("UPDATE civicrm_derived_field SET $sets WHERE id = %1", $params));
   }
 
 }

@@ -100,6 +100,7 @@ return [
             $column('last_run_status:label', E::ts('Status'), [
               'cssRules' => [
                 ['bg-danger', 'last_run_status:name', '=', 'error'],
+                ['bg-warning', 'last_run_status:name', '=', 'partial'],
                 ['bg-success', 'last_run_status:name', '=', 'success'],
               ],
             ]),
@@ -231,7 +232,10 @@ return [
           'placeholder' => 5,
           'actions' => FALSE,
           'classes' => ['table', 'table-striped'],
-          'cssRules' => [['bg-danger', 'status:name', '=', 'error']],
+          'cssRules' => [
+            ['bg-danger', 'status:name', '=', 'error'],
+            ['bg-warning', 'status:name', '=', 'partial'],
+          ],
           'columns' => [
             $column('derived_field_id.label', E::ts('Field'), [
               'link' => $link(['path' => 'civicrm/admin/derivedfields/edit#?id=[derived_field_id]']),

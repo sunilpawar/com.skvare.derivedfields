@@ -339,25 +339,32 @@ class Rollup {
     $col = fn(string $name) => 'r.`' . str_replace('`', '``', $name) . '`';
     $link = $col($def['link']);
     $from = "FROM ($inner) r WHERE $link = $parentKeySql";
+    // MERGE(r): without it, MySQL 8.0 materializes r in full (every child
+    // row that passes the filters, for every parent) whenever this subquery
+    // runs inside CREATE TABLE ... AS SELECT or INSERT ... SELECT, which is
+    // how StoredWriter writes values. A plain SELECT already merges it.
+    // Measured on 1.3M contacts: 10 s per batch of 5,000 became 0.65 s, and
+    // 8.9 s for one contact became 0.002 s, with the same values.
+    $select = '(SELECT /*+ MERGE(r) */ ';
     $value = self::valueColumn($def);
     switch ($def['aggregate']) {
       case 'COUNT':
-        $sql = '(SELECT COUNT(' . ($value ? $col($value) : '*') . ") $from)";
+        $sql = $select . 'COUNT(' . ($value ? $col($value) : '*') . ") $from)";
         break;
 
       case 'COUNT_DISTINCT':
-        $sql = '(SELECT COUNT(DISTINCT ' . $col($value) . ") $from)";
+        $sql = $select . 'COUNT(DISTINCT ' . $col($value) . ") $from)";
         break;
 
       case 'FIRST':
       case 'LAST':
         $dir = ($def['aggregate'] === 'FIRST') ? 'ASC' : 'DESC';
         $order = $col($def['order_by']);
-        $sql = '(SELECT ' . $col($value) . " $from ORDER BY ($order IS NULL), $order $dir, r.`id` $dir LIMIT 1)";
+        $sql = $select . $col($value) . " $from ORDER BY ($order IS NULL), $order $dir, r.`id` $dir LIMIT 1)";
         break;
 
       default:
-        $sql = '(SELECT ' . $def['aggregate'] . '(' . $col($value) . ") $from)";
+        $sql = $select . $def['aggregate'] . '(' . $col($value) . ") $from)";
     }
     if ($blankMode === 'zero' && Type::isStrictlyNumeric($returnType)) {
       $sql = "COALESCE($sql, 0)";

@@ -32,6 +32,7 @@ $classes = [
   'Civi\DerivedFields\Formula\CompilerTest',
   'Civi\DerivedFields\Formula\InjectionTest',
   'Civi\DerivedFields\Formula\GuideTest',
+  'Civi\DerivedFields\TimeKeyTest',
 ];
 
 $passed = 0;

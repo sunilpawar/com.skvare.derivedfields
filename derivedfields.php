@@ -73,7 +73,7 @@ function derivedfields_civicrm_pre($op, $objectName, $id, &$params): void {
   if (strpos((string) $objectName, 'DerivedField') === 0) {
     return;
   }
-  ChangeTracker::onPre((string) $op, $objectName, $id);
+  ChangeTracker::onPre((string) $op, $objectName, $id, $params);
 }
 
 /**

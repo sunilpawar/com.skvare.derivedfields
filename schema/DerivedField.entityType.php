@@ -209,6 +209,20 @@ return [
       'input_type' => 'Select Date',
       'readonly' => TRUE,
     ],
+    'full_run_cursor' => [
+      'title' => E::ts('Full Recompute Progress'),
+      'sql_type' => 'int unsigned',
+      'input_type' => 'Number',
+      'readonly' => TRUE,
+      'description' => E::ts('Last record ID written by a full recompute that ran out of time. The scheduled job continues after it.'),
+    ],
+    'time_key' => [
+      'title' => E::ts('Dates Used'),
+      'sql_type' => 'varchar(255)',
+      'input_type' => 'Text',
+      'readonly' => TRUE,
+      'description' => E::ts('For a time-relative field: the dates its last full recompute used, such as the fiscal year. The scheduled job recomputes the field when they change.'),
+    ],
     'created_date' => [
       'title' => E::ts('Created Date'),
       'sql_type' => 'timestamp',

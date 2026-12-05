@@ -10,13 +10,18 @@ namespace Civi\DerivedFields {
   }
   class StoredWriter {
     public static $fail = [];
+    public static $partial = [];
     public static $calls = [];
-    public static function recompute($def, $ids, $trigger) {
+    public static $afterIds = [];
+    public static function recompute($def, $ids, $trigger, $dryRun = FALSE, $deadline = NULL, $afterId = NULL) {
       self::$calls[] = [$def['id'], $ids];
+      self::$afterIds[$def['id']] = $afterId;
       if (in_array($def['id'], self::$fail, TRUE)) {
         throw new \RuntimeException('Injected database failure');
       }
-      return ['rows_affected' => 1];
+      // A full pass that ran out of time stops part way.
+      $complete = !($ids === NULL && in_array($def['id'], self::$partial, TRUE));
+      return ['rows_affected' => 1, 'complete' => $complete];
     }
   }
   class ChangeTracker {
@@ -72,6 +77,8 @@ namespace {
     ];
     StoredWriter::$calls = [];
     StoredWriter::$fail = [];
+    StoredWriter::$partial = [];
+    StoredWriter::$afterIds = [];
   }
   resetScenario();
   StoredWriter::$fail = [1];
@@ -134,5 +141,32 @@ namespace {
   Recomputer::run([1 => [17, 18]], 'cron', time() - 1);
   check(StoredWriter::$calls === [], 'Expired cron budget must not start a field');
   check(RecomputeQueue::queue()->items[0]->data['ids'] === [17, 18], 'Deadline must preserve remaining work');
+
+  // A full pass stopped at the deadline: its dependents wait for it to finish.
+  resetScenario();
+  StoredWriter::$partial = [1];
+  Recomputer::run([1 => NULL], 'cron', time() + 60);
+  check(array_column(StoredWriter::$calls, 0) === [1], 'An unfinished full pass must not propagate');
+  check(RecomputeQueue::count() === 0, 'An unfinished full pass is continued from its cursor, not queued');
+
+  // Continuing it: from the saved record ID, then propagating once complete.
+  resetScenario();
+  Recomputer::run([1 => NULL], 'cron', time() + 60, [1 => 500]);
+  check(StoredWriter::$afterIds[1] === 500, 'A resumed pass must continue after its cursor');
+  check(array_column(StoredWriter::$calls, 0) === [1, 2], 'A completed resumed pass must propagate');
+  check(StoredWriter::$afterIds[2] === NULL, 'A propagated full pass must start from the first record');
+
+  // Its upstream field recomputed first: the dependent starts again.
+  resetScenario();
+  Recomputer::run([1 => NULL, 2 => NULL], 'cron', time() + 60, [2 => 500]);
+  check(array_column(StoredWriter::$calls, 0) === [1, 2] && StoredWriter::$afterIds[2] === NULL, 'A pass whose upstream changed must restart, not resume');
+
+  // Out of time before it starts: the cursor stays, nothing is queued.
+  resetScenario();
+  Recomputer::run([1 => NULL], 'cron', time() - 1, [1 => 500]);
+  check(StoredWriter::$calls === [] && RecomputeQueue::count() === 0, 'An expired budget must leave a resumable pass to its cursor');
+  Recomputer::run([1 => NULL], 'cron', time() - 1);
+  check(RecomputeQueue::count() === 1 && RecomputeQueue::queue()->items[0]->data['ids'] === NULL, 'An expired budget must queue a full pass that has no cursor');
+
   echo "$checks runtime regression checks passed\n";
 }

@@ -43,6 +43,15 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
   private static $deletingTogether = [];
 
   /**
+   * Saves (keyed like $compiled) that need a new full recompute: an
+   * unfinished pass of the old definition must not be continued, and the
+   * dates a time-relative field used no longer apply.
+   *
+   * @var array
+   */
+  private static $resetRunState = [];
+
+  /**
    * Run a delete of several definitions as one batch.
    *
    * @param int[] $ids
@@ -244,6 +253,7 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
     $isActive = (bool) ($def['is_active'] ?? TRUE);
     if ($def['storage'] === 'stored' && $isActive && (!$existing || $existing['compiled_hash'] !== $compiled['hash'] || $existing['storage'] !== 'stored' || !$existing['is_active'] || (int) $existing['custom_field_id'] !== (int) ($def['custom_field_id'] ?? 0))) {
       $params['needs_recompute'] = 1;
+      self::$resetRunState[$id ?: 'new'] = TRUE;
     }
     self::$previous[$id ?: 'new'] = $existing;
     self::$compiled[$id ?: 'new'] = $compiled;
@@ -269,7 +279,8 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
     $key = ($event->action === 'create') ? 'new' : $id;
     $previous = self::$previous[$key] ?? NULL;
     $compiled = self::$compiled[$key] ?? NULL;
-    unset(self::$previous[$key], self::$compiled[$key]);
+    $resetRunState = !empty(self::$resetRunState[$key]);
+    unset(self::$previous[$key], self::$compiled[$key], self::$resetRunState[$key]);
 
     // Read back the saved row.
     $row = CRM_Core_DAO::executeQuery('SELECT * FROM civicrm_derived_field WHERE id = %1', [1 => [$id, 'Integer']]);
@@ -292,6 +303,13 @@ class CRM_Derivedfields_BAO_DerivedField extends CRM_Derivedfields_DAO_DerivedFi
       // Switched from stored to virtual.
       CustomFieldManager::release((int) $def['custom_field_id']);
       CRM_Core_DAO::executeQuery('UPDATE civicrm_derived_field SET custom_field_id = NULL WHERE id = %1', [1 => [$id, 'Integer']]);
+    }
+
+    // A changed definition starts a new full pass from the first record.
+    // Written directly: these columns are readonly in the API. Only once
+    // upgrade 1002 has added them.
+    if ($resetRunState && array_key_exists('full_run_cursor', $def)) {
+      Util::withoutChangeLog(fn() => CRM_Core_DAO::executeQuery('UPDATE civicrm_derived_field SET full_run_cursor = NULL, time_key = NULL WHERE id = %1', [1 => [$id, 'Integer']]));
     }
 
     // Dependencies.

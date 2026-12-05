@@ -21,12 +21,17 @@ class Recomputer {
    *   field ID => int[] record IDs, or NULL for all records of that field.
    * @param string $trigger
    * @param int|null $deadline
-   *   Stop starting fields after this time and queue remaining work.
+   *   Stop starting fields after this time and queue remaining work. A full
+   *   recompute (NULL IDs) also stops between batches after it and saves
+   *   where it stopped; the scheduled job continues it (see $resume).
+   * @param array $resume
+   *   field ID => record ID: continue that field's unfinished full
+   *   recompute after this ID instead of starting from the first record.
    *
    * @return array
    *   field ID => rows changed
    */
-  public static function run(array $work, string $trigger, ?int $deadline = NULL): array {
+  public static function run(array $work, string $trigger, ?int $deadline = NULL, array $resume = []): array {
     $pending = [];
     foreach ($work as $fieldId => $ids) {
       self::merge($pending, (int) $fieldId, $ids);
@@ -40,6 +45,10 @@ class Recomputer {
         foreach ($pending as $fieldId => $ids) {
           if (isset($blocked[$fieldId])) {
             $results[$fieldId] = 'error: An upstream derived field failed.';
+            continue;
+          }
+          if ($ids === NULL && isset($resume[$fieldId])) {
+            // Its saved progress stays; the next scheduled run continues it.
             continue;
           }
           $remaining[$fieldId] = $ids === NULL ? NULL : array_keys($ids);
@@ -65,8 +74,18 @@ class Recomputer {
       $idList = ($ids === NULL) ? NULL : array_keys($ids);
       if ($def['storage'] === 'stored') {
         try {
-          $res = StoredWriter::recompute($def, $idList, $trigger);
+          if ($idList === NULL) {
+            $res = StoredWriter::recompute($def, NULL, $trigger, FALSE, $deadline, $resume[$fieldId] ?? NULL);
+          }
+          else {
+            $res = StoredWriter::recompute($def, $idList, $trigger);
+          }
           $results[$fieldId] = ($results[$fieldId] ?? 0) + $res['rows_affected'];
+          if (isset($res['complete']) && !$res['complete']) {
+            // Its dependents follow once the pass completes (a later
+            // scheduled run continues it and propagates then).
+            continue;
+          }
         }
         catch (\Throwable $e) {
           // Logged by the writer; carry on with other fields.
@@ -89,6 +108,9 @@ class Recomputer {
         if ($affected === []) {
           continue;
         }
+        // Records it already wrote in an unfinished pass used the old
+        // values: start that pass again from the first record.
+        unset($resume[$dependentId]);
         self::merge($pending, $dependentId, $affected);
       }
     }
