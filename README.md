@@ -57,7 +57,7 @@ Giving fields shared by the first two packs have the same machine names, so inst
 
 **Virtual** fields are visible in SearchKit, SearchKit-based smart groups, Form Builder and APIv4. Legacy reports, Advanced Search and some token contexts don't see them. Virtual fields respect the viewer's permissions and ACLs, including financial ACLs on rollups over contributions.
 
-**Stored** fields are ordinary custom fields in a custom group called "Derived Fields (*Entity*)". Everything in CiviCRM sees them: smart groups, reports, tokens, exports, CiviRules. The cost is recompute work and possible brief staleness. A stored rollup aggregates across all financial types; to restrict who sees the value, use custom group permissions.
+**Stored** fields are ordinary custom fields in a custom group called "Derived Fields (*Entity*)". On contacts the group is a tab on the contact summary; on other records it shows inline on the view screen. Everything in CiviCRM sees them: smart groups, reports, tokens, exports, CiviRules. The cost is recompute work and possible brief staleness. A stored rollup aggregates across all financial types; to restrict who sees the value, use custom group permissions.
 
 A formula can read a rollup and vice versa. For example, `TODAY() - {giving_last_date}` reads the stored rollup `giving_last_date`. Stored fields are always recomputed in dependency order.
 

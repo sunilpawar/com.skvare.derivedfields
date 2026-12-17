@@ -27,6 +27,16 @@ class CRM_Derivedfields_Upgrader extends \CRM_Extension_Upgrader_Base {
   }
 
   /**
+   * Unreserve the owned custom groups so they are listed under Administer >
+   * Custom Data, and show the contact group as a tab on the contact summary.
+   */
+  public function upgrade_1003(): bool {
+    $this->ctx->log->info('Unreserving Derived Fields custom groups; contact group shown as a tab');
+    \Civi\DerivedFields\CustomFieldManager::updateGroupDisplay();
+    return TRUE;
+  }
+
+  /**
    * Remove the custom groups holding stored values, and the queue.
    *
    * Adopted custom fields (outside the owned groups) are made editable again.

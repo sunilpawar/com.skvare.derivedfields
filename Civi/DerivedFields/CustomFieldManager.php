@@ -30,14 +30,43 @@ class CustomFieldManager {
       ->addValue('name', $name)
       ->addValue('title', E::ts('Derived Fields (%1)', [1 => $labels[$entity] ?? $entity]))
       ->addValue('extends', Util::ENTITIES[$entity])
-      ->addValue('style', 'Inline')
+      ->addValue('style', self::groupStyle($entity))
       ->addValue('collapse_display', FALSE)
       ->addValue('is_active', TRUE)
-      ->addValue('is_reserved', TRUE)
+      ->addValue('is_reserved', FALSE)
       ->addValue('is_public', FALSE)
       ->addValue('help_pre', E::ts('Calculated automatically by the Derived Fields extension. These values are read-only.'))
       ->execute()->first();
     return (int) $group['id'];
+  }
+
+  /**
+   * Display style for an entity's owned group.
+   *
+   * Only contacts have custom data tabs; the view screens of other entities
+   * show Inline groups only, so a Tab group there would be hidden.
+   */
+  public static function groupStyle(string $entity): string {
+    return $entity === 'Contact' ? 'Tab' : 'Inline';
+  }
+
+  /**
+   * Make existing owned groups unreserved (listed and editable under
+   * Administer > Custom Data) and give each its display style.
+   */
+  public static function updateGroupDisplay(): void {
+    $groups = \Civi\Api4\CustomGroup::get(FALSE)
+      ->addSelect('id', 'name')
+      ->addWhere('name', 'LIKE', Util::GROUP_PREFIX . '%')
+      ->execute();
+    foreach ($groups as $group) {
+      $entity = substr($group['name'], strlen(Util::GROUP_PREFIX));
+      \Civi\Api4\CustomGroup::update(FALSE)
+        ->addWhere('id', '=', $group['id'])
+        ->addValue('is_reserved', FALSE)
+        ->addValue('style', self::groupStyle($entity))
+        ->execute();
+    }
   }
 
   public static function isOwnedField(int $customFieldId): bool {
